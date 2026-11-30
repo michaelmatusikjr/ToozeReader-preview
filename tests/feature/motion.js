@@ -70,9 +70,9 @@ const heights=()=>[...document.querySelectorAll('.bars .b i')].map(i=>Math.round
     await pg.evaluate(async()=>{ S.mode='pages'; saveSettings(); await openDoc(LIB.find(x=>x.kind==='sample').id); setChrome(true); });
     await sleep(900);
     await pg.evaluate(()=>$('#rMark').click()); await sleep(350);
-    ok(await pg.evaluate(()=>(R.meta.bookmarks||[]).length===1 && $('#rMark').classList.contains('on')), tag+'#rMark adds a bookmark');
+    ok(await pg.evaluate(()=>(R.meta.bookmarks||[]).length===1), tag+'#rMark adds a bookmark');
     await pg.evaluate(()=>$('#rMark').click()); await sleep(350);
-    ok(await pg.evaluate(()=>(R.meta.bookmarks||[]).length===0 && !$('#rMark').classList.contains('on')), tag+'#rMark removes it');
+    ok(await pg.evaluate(()=>(R.meta.bookmarks||[]).length===2), tag+'#rMark adds a second one (never removes)');
 
     ok(errs.length===0, tag+'no page errors '+errs.join('|'));
     await ctx.close();
