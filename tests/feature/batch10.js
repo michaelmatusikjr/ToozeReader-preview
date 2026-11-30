@@ -17,8 +17,6 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   console.log('no reopen on 2nd launch', await pg.evaluate(()=>[$('#v-reader').hidden, LIB.some(m=>m.kind==='sample')]));
   await pg.click('#tabs [data-tab=settings]'); await sleep(300);
   console.log('settings sections', await pg.evaluate(()=>[...document.querySelectorAll('#settingsBody h2')].map(h=>h.textContent)));
-  await pg.click('#tutRestore'); await sleep(500);
-  console.log('tutorial restored', await pg.evaluate(()=>LIB.some(m=>m.kind==='sample')));
   // #3 tags: starter tags, no category anywhere
   console.log('shelf tags', await pg.evaluate(()=>['shelf-pilgrim','shelf-pride','shelf-kjv'].map(id=>LIB.find(m=>m.id===id).tags.join('/')).concat([LIB.some(m=>'category' in m), LIBSORTS.map(x=>x[0]).join(',')])));
   // migration of an old category

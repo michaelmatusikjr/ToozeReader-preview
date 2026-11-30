@@ -23,10 +23,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await pg.evaluate(()=>setChrome(true)); await pg.click('#rMark'); await sleep(200);
   console.log('bookmark toast', await pg.evaluate(()=>[$('#toastMsg').textContent, $('#toastAct').textContent, $('#toastAct').hidden]));
   await pg.click('#toastAct'); await sleep(500);
-  console.log('see all -> sheet', await pg.evaluate(()=>[$('#sheet').hidden, $('#sheet [aria-pressed=true]')&&$('#sheet [aria-pressed=true]').textContent]));
+  console.log('Mark -> bookmark editor', await pg.evaluate(()=>[$('#sheet').hidden, !!$('#bmCh')]));
   await pg.evaluate(()=>closeSheet()); await sleep(450);
-  await pg.click('#rToc'); await sleep(500); await pg.click('#sheet [data-act=tab][data-t=hls]'); await sleep(300);
-  console.log('contents -> Notes tab', await pg.evaluate(()=>[$('#sheet [aria-pressed=true]').textContent, document.querySelectorAll("#sheet .hlrow").length]));
+  await pg.click('#rToc'); await sleep(500); await pg.evaluate(()=>{ closeSheet(); openToc('hls'); }); await sleep(500);
+  console.log('contents -> Notes pill', await pg.evaluate(()=>[$('#sheet [data-p=notes]').getAttribute('aria-pressed'), document.querySelectorAll("#sheet .hlrow").length]));
   await pg.evaluate(()=>closeSheet()); await sleep(450);
   await pg.evaluate(()=>closeReader()); await sleep(300);
   // notes tab
