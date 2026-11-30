@@ -1858,12 +1858,18 @@ function themesHTML(){
   const cur=effectiveTheme();
   const cards=S.themes.map(t=>{ const T=resolveTheme(t); return `<div class="tcard" style="background:${T.bg};color:${T.ink};border-color:${T.line}"><button type="button" class="tpick" data-tpick="${esc(t.id)}" aria-pressed="${t.id===cur}" aria-label="${esc(t.label)}"><span class="taa">Aa</span><span class="tname">${esc(t.label)}</span></button><i class="tdotc" style="background:${T.accent}"></i><button type="button" class="tedit" data-tedit="${esc(t.id)}" aria-label="Edit ${esc(t.label)}" style="color:${T.ink}">${ICON.pencil}</button></div>`; }).join('');
   const add=S.themes.length<MAX_THEMES?`<button type="button" class="tcard tadd" data-tadd="1" aria-label="New theme">+</button>`:'';
-  return `<div class="tcards">${cards}${add}</div><div class="group" style="margin-top:12px">
+  const ph=`<button type="button" class="tcard tphone" data-tpick="auto" aria-pressed="${S.theme==='auto'}" aria-label="Match phone">Match phone</button>`;
+  return `<div class="tcards">${cards}${add}${ph}</div><div class="group" style="margin-top:12px">
+      ${S.theme==='auto'?`${pSeg('themeLight',S.themes.map(t=>[t.id,esc(t.label)]),'Phone in light mode')}${pSeg('themeDark',S.themes.map(t=>[t.id,esc(t.label)]),'Phone in dark mode')}`:''}
       ${pToggle('nightAuto','Switch theme at night')}
       ${S.nightAuto?`<div class="set"><div class="timerow">From <input class="input" type="time" data-set="nightFrom" data-type="text" value="${esc(S.nightFrom)}"> to <input class="input" type="time" data-set="nightTo" data-type="text" value="${esc(S.nightTo)}"></div>${pSeg('nightTheme',S.themes.map(t=>[t.id,esc(t.label)]),'Night theme')}</div>`:''}
     </div>`;
 }
-function themesRefresh(){ const el=$('#themeSet'); if(el && el.offsetParent!==null) el.innerHTML=themesHTML(); }
+/* re-draw a panel but let switches that changed slide instead of jumping */
+function swapHTML(el,html){ const was={}; el.querySelectorAll('input.switch[id]').forEach(i=>was[i.id]=i.checked); el.innerHTML=html;
+  const flip=[]; el.querySelectorAll('input.switch[id]').forEach(i=>{ if(i.id in was && was[i.id]!==i.checked){ flip.push(i); i.checked=was[i.id]; } });
+  if(flip.length){ void el.offsetWidth; requestAnimationFrame(()=>flip.forEach(i=>i.checked=!i.checked)); } }
+function themesRefresh(){ const el=$('#themeSet'); if(el && el.offsetParent!==null) swapHTML(el,themesHTML()); }
 function themesChanged(){ saveSettings(); applyLook(); themesRefresh(); if(!$('#v-reader').hidden) relayoutSoon(); }
 function bindThemes(){
   const el=$('#themeSet'); if(!el) return; bindPanel(el);
@@ -1896,7 +1902,7 @@ function openThemeEditor(id){
     dot:b=>set(b.dataset.k,b.dataset.v),
     del:()=>{
       if(S.themes.length<2) return; S.themes=S.themes.filter(x=>x.id!==id);
-      const f=S.themes[0].id; if(S.theme===id) S.theme=f; if(S.nightTheme===id) S.nightTheme=f;
+      const f=S.themes[0].id; if(S.theme===id) S.theme=f; if(S.nightTheme===id) S.nightTheme=f; if(S.themeLight===id) S.themeLight=f; if(S.themeDark===id) S.themeDark=f;
       closeSheet(); themesChanged();
     }
   });

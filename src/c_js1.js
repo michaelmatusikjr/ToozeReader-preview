@@ -29,17 +29,22 @@ const SHIPPED = {
   sepia:{label:'Sepia', bg:'#F1E4C9', ink:'#3D2E1E', muted:'#7C6851', line:'#DECDAA', link:'#8A4B12', accent:'#2244B5'},
   gray:{label:'Gray', bg:'#4B4C50', ink:'#EDEDED', muted:'#B9B9BE', line:'#606166', link:'#A8C2FF', accent:'#8AA4FF'},
   dark:{label:'Dark', bg:'#16181C', ink:'#D8DBE0', muted:'#8C929C', line:'#2A2E35', link:'#8AA4FF', accent:'#8AA4FF'},
-  black:{label:'Black', bg:'#000000', ink:'#C8C8C8', muted:'#7D7D7D', line:'#1E1E1E', link:'#7C97F2', accent:'#8AA4FF'}
+  black:{label:'Black', bg:'#000000', ink:'#C8C8C8', muted:'#7D7D7D', line:'#1E1E1E', link:'#7C97F2', accent:'#8AA4FF'},
+  wild:{label:'Wild and crazy', bg:'#2B0A3D', ink:'#FFE94D', muted:'#C9A6E8', line:'#4D1A6B', link:'#FF4FD8', accent:'#00E5C7'}
 };
-const MAX_THEMES=5, HEX6=/^#[0-9a-f]{6}$/i;
-function defaultThemes(gray){ return ['white',gray?'gray':'paper','sepia','dark','black'].map(id=>{ const t=SHIPPED[id]; return {id, label:t.label, bg:t.bg, ink:t.ink, accent:t.accent}; }); }
+const MAX_THEMES=6, HEX6=/^#[0-9a-f]{6}$/i;
+function defaultThemes(gray){ return ['white',gray?'gray':'paper','sepia','dark','black','wild'].map(id=>{ const t=SHIPPED[id]; return {id, label:t.label, bg:t.bg, ink:t.ink, accent:t.accent}; }); }
 function normThemes(){
   let a=Array.isArray(S.themes)?S.themes.filter(t=>t&&typeof t.id==='string'&&t.id&&typeof t.label==='string'&&HEX6.test(t.bg)&&HEX6.test(t.ink)&&HEX6.test(t.accent)).map(t=>({id:t.id,label:t.label,bg:t.bg,ink:t.ink,accent:t.accent})):[];
   a=a.filter((t,i)=>a.findIndex(u=>u.id===t.id)===i).slice(0,MAX_THEMES);
+  if(a.length && !S.wildAdded && a.length<MAX_THEMES && !a.some(t=>t.id==='wild')){ const w=SHIPPED.wild; a.push({id:'wild',label:w.label,bg:w.bg,ink:w.ink,accent:w.accent}); }   /* existing installs get the sixth theme once */
+  S.wildAdded=true;
   S.themes=a.length?a:defaultThemes(false);
   const has=id=>S.themes.some(t=>t.id===id);
   if(S.theme!=='auto' && !has(S.theme)) S.theme=S.themes[0].id;
   if(!has(S.nightTheme)) S.nightTheme=S.themes[0].id;
+  if(!has(S.themeLight)) S.themeLight=(S.themes.find(t=>!isDarkHex(t.bg))||S.themes[0]).id;
+  if(!has(S.themeDark)) S.themeDark=(S.themes.find(t=>isDarkHex(t.bg))||S.themes[0]).id;
 }
 const hexRGB=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const rgbHex=c=>'#'+c.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('').toUpperCase();
@@ -67,7 +72,7 @@ function chromeTokens(T){
 /* ---------- settings (one set, used everywhere) ---------- */
 const DEFAULTS = {
   v:2, mode:'pages',
-  theme:'auto', themes:null, nightAuto:false, nightFrom:'21:00', nightTo:'07:00', nightTheme:'dark', dim:0, warmth:0,
+  theme:'auto', themes:null, nightAuto:false, nightFrom:'21:00', nightTo:'07:00', nightTheme:'dark', themeLight:'', themeDark:'', wildAdded:false, dim:0, warmth:0,
   font:'original', size:19, lineH:1.55, margin:'normal', para:'indent', justify:true, hyphen:true, boldText:false, wordStart:false,
   turn:'slide', tapZones:'edges', twoCol:true, focus:true,
   autoScroll:false, scrollWpm:220, asRamp:true, asPauses:true,
@@ -114,7 +119,7 @@ function isNightNow(){
 }
 function effectiveTheme(){
   let t=S.theme; if(S.nightAuto && isNightNow()) t=S.nightTheme;
-  if(t==='auto'){ let dark=false; try{ dark=matchMedia('(prefers-color-scheme: dark)').matches; }catch(e){} const f=S.themes.find(x=>isDarkHex(x.bg)===dark); t=(f||S.themes[0]).id; }
+  if(t==='auto'){ let dark=false; try{ dark=matchMedia('(prefers-color-scheme: dark)').matches; }catch(e){} t=dark?S.themeDark:S.themeLight; }
   return S.themes.some(x=>x.id===t)?t:S.themes[0].id;
 }
 function fontCSS(){

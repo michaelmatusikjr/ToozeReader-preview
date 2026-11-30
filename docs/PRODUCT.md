@@ -9,12 +9,7 @@ and move items out of **Pending changes** once they're built.
   dials, fits-the-moment) left him unsure he likes the pool idea at all; he asked for other ideas instead and chose
   the Nov 25 batch below. Don't rebuild the pool unless he brings it back.
 - **Backlog from Mick (Nov 25, 2026; notes only, not started).** His words, lightly tidied; checked against 2026.11.25.18.
-  1. **Phone light/dark → his choice of theme.** "Match phone" should let him pick in Settings which theme is used
-     when the phone is in light mode and which in dark mode (today it takes the first light / first dark theme in his
-     list). "Switch theme at night" should override the phone's setting — *it already does* (`effectiveTheme` checks
-     the night switch first); keep it that way.
-  2. **Six themes.** Raise the limit from 5 to 6 (`MAX_THEMES`). The default sixth theme is labelled "Wild and crazy"
-     and has wild and crazy colours.
+  1–2. *Built 2026.11.30.1 (Match phone light/dark pick; six themes with "Wild and crazy").*
   3. **Keyboard never covers the field.** Anywhere in the app, when the on-screen keyboard appears, the field being
      typed into moves above it.
   4. **Contents sheet, list mode: three pills instead of tabs.** Remove the Contents / Notes tabs and the Both /
@@ -46,9 +41,7 @@ and move items out of **Pending changes** once they're built.
        `renderStats`, `f_js3.js`; streaks, green bars and the year view use it), so each day needs its goal stored
        with its stats (e.g. `stats[day].goal`); older days without one keep the goal in force when this ships.
      - "<year> in books" goal: also allow a custom number (today chips 0/6/12/24/36/52; `yearHTML` in `g_extra.js`).
-  8. **Toggle switches animate their accent colour.** Wherever the accent colour appears it animates into place,
-     except on toggle switches (e.g. Settings on/off switches, `pToggle`), which just jump. Give them the same
-     animation.
+  8. *Built 2026.11.30.1 (switches slide when a panel redraws; `swapHTML` in `e_reader.js`). Needs his feel check.*
 - **ePub gaps found by the Nov 25 check (need a decision; details in `docs/briefs/epub-check-findings.md`).** Tables
   (each cell becomes its own line; real layout medium–large, " | " joined rows small), right-to-left languages
   (medium–large), small pictures inside a sentence (medium), non-linear spine items shown inline (small; hide unless
@@ -100,7 +93,7 @@ and move items out of **Pending changes** once they're built.
 - Bottom bars (tab bar and in-book bar) are tall enough and fill the home-indicator area.
 - The OpenDyslexic title must not overflow the font picker.
 
-- **Themes (built Nov 25):** up to 5 themes, his own list (`S.themes`), shipped ones editable and deletable. Each
+- **Themes (built Nov 25):** up to 6 themes, his own list (`S.themes`), shipped ones editable and deletable. Each
   has page, text and accent colours; the whole app (library, sheets, settings) takes its colours from the current
   theme. Settings → Themes holds the cards (tap = use, pencil = edit, + under 5) and "Switch theme at night" (picks
   from his themes). Aa keeps a quick theme row. "Phone" uses the first light / first dark theme in his list.

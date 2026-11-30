@@ -1,7 +1,8 @@
 /* ---------- version and what's new ---------- */
-const APP_VERSION='2026.11.25.18';
+const APP_VERSION='2026.11.30.1';
 const WHATSNEW=[
-  ['Your own themes','Settings → Themes holds up to five themes. Tap one to use it, tap its pencil to change its page, text and accent colours (you see it change as you pick), or tap + to make a new one. Any theme can be changed or deleted. The whole app, not just the page, now takes on your theme. “Switch theme at night” is here too and picks from your themes.'],
+  ['Six themes, and your pick for Match phone','Settings → Themes now holds up to six, with a new “Wild and crazy” one. Choose Match phone to pick which theme is used when your phone is in light mode and which in dark mode. Switch theme at night still wins. Switches also slide smoothly when settings redraw.'],
+  ['Your own themes','Settings → Themes holds up to six themes. Tap one to use it, tap its pencil to change its page, text and accent colours (you see it change as you pick), or tap + to make a new one. Any theme can be changed or deleted. The whole app, not just the page, now takes on your theme. “Switch theme at night” is here too and picks from your themes.'],
   ['See and clear what’s stored','Settings → Storage lists everything Tooz keeps on your phone, biggest first: each book, each book’s saved audio and each voice. Swipe one to the left to delete it; Undo brings it back. A starter-shelf book keeps your notes and place and simply downloads again when you open it.'],
   ['A tidier Notes tab','Each book is now one row showing how many highlights and notes it has and the latest one. Tap a book to open it up. Once you have a few, a search at the top finds any highlight, note or bookmark across all your books.'],
   ['Mark your bookmarks','Tap a bookmark’s icon (in a book’s contents or in Notes) to put one letter, number or emoji inside it and give it a colour. “Bookmarked” now offers Mark to do it straight away.'],

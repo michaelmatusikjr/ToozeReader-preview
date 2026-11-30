@@ -3,6 +3,15 @@
 Newest first. One short entry per decision: date, what was decided, why, who decided (Mick or Claude). Mick's
 feel-check feedback goes here too. Older history (before Nov 22) is summarized in `HISTORY.md` and `PRODUCT.md`.
 
+## 2026-11-30
+
+- **Claude — started the Nov 25 backlog (scheduled run), preview 2026.11.30.1, pushed to the working branch only.**
+  Built items 1, 2 and 8: six themes (existing installs get "Wild and crazy" once, `S.wildAdded`), Match phone with his
+  own light / dark theme (`S.themeLight`, `S.themeDark`; night switch still wins), switches slide instead of jumping
+  when a panel redraws. Items 3–7 remain (keyboard, Contents pills, remove wheels, in-line bookmarks, goals). Needs his
+  feel check on iPhone: the Wild theme's colours and switch motion. Tests: `themes.js`. `tools/build.sh` needs a
+  working Pillow here (used a venv).
+
 ## 2026-11-25
 
 - **Mick — new backlog (notes only).** Five items added to Pending changes in `PRODUCT.md`: light/dark theme choice
