@@ -30,10 +30,9 @@ Screenshots and other output go to `$TOOZ_SCRATCH` (default: `<system temp>/tooz
   - `cadence.js` and `offline.js` use a real Piper voice from Hugging Face (network needed).
   - `piper.js` and `audioctl.js` use the tiny fake voice in `feature/fake-piper/` instead.
   - `dbg*.js`, `shots*.js`, `nshot.js` and `ttsbarshot.js` are one-off debugging or screenshot scripts, not tests.
-- **Known out of date** (checked Nov 18, 2026; the app is fine, the test isn't): `batch10`, `bible`, `lib`, `shelf`
+- **Known out of date** (checked Nov 18, 2026; the app is fine, the test isn't): `bible`, `lib`, `shelf`
   (they click the old library sort/status buttons or expect the tutorial to be removed, from before the Sort/Filter
-  and tutorial changes), `mar` (margins moved into the folded "More text options" in Aa), `notes` (all its checks
-  run, then it reads from a page it already closed), `fontchip` (its check passes; the screenshot step times out).
+  and tutorial changes), `mar` (margins moved into the folded "More text options" in Aa), `fontchip` (its check passes; the screenshot step times out).
   Update one of these when you next touch that area, or delete it.
 - Last full run (Nov 18, 2026): every other feature test ran clean, including `smoke`, `batch13`–`batch15`,
   `piper`, `audioctl`, `cadence`, `offline`, `tear`, `bmswipe`, `range`, `refsplit`, `dashsplit`, `ellip`, `acro`.
