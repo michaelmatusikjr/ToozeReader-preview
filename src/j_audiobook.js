@@ -104,16 +104,6 @@ async function abDelete(id){
   try{ const root=await navigator.storage.getDirectory(); const a=await root.getDirectoryHandle('audiobooks'); await a.removeEntry(id,{recursive:true}); }catch(e){}
   if(AB.mfFor===id){ AB.mf=null; }
 }
-async function abDeleteAll(){
-  if(AB.job) abPause();
-  let n=0; try{ const root=await navigator.storage.getDirectory(); const a=await root.getDirectoryHandle('audiobooks'); for await (const [k] of a.entries()) n++; await root.removeEntry('audiobooks',{recursive:true}); }catch(e){}
-  AB.mf=null; AB.mfFor=null; return n;
-}
-async function abTotalSize(){
-  let t=0; try{ const root=await navigator.storage.getDirectory(); const a=await root.getDirectoryHandle('audiobooks');
-    for await (const [, d] of a.entries()) if(d.kind==='directory') for await (const [, f] of d.entries()) if(f.kind==='file') t+=(await f.getFile()).size; }catch(e){}
-  return t;
-}
 
 /* ---- playing saved audio ---- */
 function abPlayFrom(i, seq){

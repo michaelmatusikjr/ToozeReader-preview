@@ -112,13 +112,6 @@ function wavTrimPad(buf, padMs){
 }
 async function natRemove(){ await pipRemove(pipVoice()); }
 /* removes every downloaded voice; returns how many */
-async function natRemoveAll(){
-  let n=0; try{ const root=await navigator.storage.getDirectory(); const dir=await root.getDirectoryHandle('piper'); for await (const [name] of dir.entries()) if(name.endsWith('.onnx')) n++; }catch(e){}
-  pipReset(PIP);
-  try{ const root=await navigator.storage.getDirectory(); await root.removeEntry('piper',{recursive:true}); }catch(e){}
-  try{ for(let k=localStorage.length-1;k>=0;k--){ const key=localStorage.key(k); if(key && key.startsWith('rf.pipReady.')) localStorage.removeItem(key); } }catch(e){}
-  return n;
-}
 
 /* the "getting the voice ready" sheet, shown only while the model downloads or loads */
 function natProgressUI(){

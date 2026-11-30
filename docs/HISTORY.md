@@ -27,3 +27,11 @@ messages.
 - **Nov 16:** Scroll-mode "previously read" tear; swipe-to-delete bookmarks.
 - **Nov 17:** daily scheduled review of pending changes cancelled.
 - **Nov 18:** project moved to Claude Code; this file, `CLAUDE.md`, `docs/PRODUCT.md`, and portable tests added.
+
+## Nov 30, 2026: one repo
+
+The app used to be built in `ToozeReader-preview` and copied to a separate live repo (`readfast-app`) with
+`tools/release.sh`, which logged each release in `docs/RELEASES.md` (the only one logged before this note was 2026.11.16.1,
+live commit `dbf11a5`). Mick moved everything into one repo, kept the orange icon, and now pushes straight to `main`.
+`tools/brand.py`, `tools/release.sh` and the preview/live distinction are gone.
+

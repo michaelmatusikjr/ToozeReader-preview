@@ -1,6 +1,6 @@
 {
-  "name": "Tooz Preview",
-  "short_name": "Tooz Preview",
+  "name": "Tooz eReader",
+  "short_name": "Tooz",
   "description": "An eReader with page-by-page, scrolling and speed reading for iPhone and iPad",
   "start_url": ".",
   "display": "standalone",

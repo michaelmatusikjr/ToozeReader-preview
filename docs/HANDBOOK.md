@@ -52,32 +52,27 @@ whole.**
 | Bookmark character + colour | `e_reader.js` | `bmIcon`, `bmEdit` (3rd arg = where Close goes back to; sheet act `__back`), `graphemes`; fields `b.ch`, `b.c` |
 | Motion (stats grow-in, card collapse) | `f_js3.js` | `statsGrow`, `leaveCard`, `reducedMotion`; CSS `.bars.pre`, `.goalbar.glow` |
 | ePub import quirks + check books | `c_js1.js`, tests | `walkHTML`, `parseEpub` (`lookup`, `walkOl`); `tests/feature/mk_epubcheck.py`, `epubcheck.js`; findings `docs/briefs/epub-check-findings.md` |
-| Offline cache | `src/site/sw.js` (root `sw.js` is generated) | `CACHE` |
+| Offline cache | `src/site/sw.js` (root `sw.js` is copied by the build) | `CACHE` |
 
 Storage: `localStorage` keys start with `rf.`; IndexedDB via `Store` (books in `texts`) and `tooz-kv`; OPFS folders
 `piper` (voices) and `audiobooks/<book id>`. Library metadata is the `LIB` array; save one with `touch(m)`.
 
-## Release checklist (preview)
+## Shipping checklist
 
-1. Batch the related work. Bump `APP_VERSION` (`YYYY.MM.DD.N`) and `CACHE` in `src/site/sw.js`; update `WHATSNEW` (everything
-   since the last live release). Update the tutorial + `SAMPLE_V` if it explains something that changed.
+1. Batch the related work. Bump `APP_VERSION` (`YYYY.MM.DD.N`) and `CACHE` in `src/site/sw.js`; update `WHATSNEW`
+   (trim old items). Update the tutorial + `SAMPLE_V` if it explains something that changed.
 2. Build (`sh tools/build.sh`), syntax check (see CLAUDE.md), run the feature tests for the areas touched plus `smoke.js`. Add a test for
    each bug fixed.
-3. Commit and push to `main` of this repo (that's the preview).
-4. Tell Mick: what changed (in feel terms), the version, how to try it ("open **Tooz Preview**, swipe it away and
+3. Commit and push to `main` (from a branch: `git push origin <branch>:main`).
+4. Tell Mick: what changed (in feel terms), the version, how to try it ("open **Tooz**, swipe it away and
    reopen"), and what couldn't be tested here.
-5. Log the release in `DECISIONS.md`.
+5. Log notable decisions in `DECISIONS.md`.
 
-Live release only on his OK: `sh tools/release.sh` (CLAUDE.md "Shipping"); it logs to `RELEASES.md`. Then start a fresh `WHATSNEW`.
+## Storage on the phone
 
-## Preview app notes
-
-- Preview lives at https://michaelmatusikjr.github.io/ToozeReader-preview/, installed on his home screen as
-  **Tooz Preview** (orange-tinted icon). It's built from this repo by `tools/build.sh`; the live app is only ever
-  written by `tools/release.sh`.
-- Both sites are on the same web origin (`michaelmatusikjr.github.io`). Home-screen web apps on iPhone normally get
-  their own storage each, so the preview starts with an empty library and can't touch his real one. Not verified on
-  his phone yet; if a change migrates stored data (like `dashSplitText`), keep this in mind and say so.
+A home-screen web app has its own storage, separate from Safari and from any other installed web app, even on the same
+site. Moving the app to a new address starts with an empty library; carry data across with Settings → Backup and
+restore. If a change migrates stored data (like `dashSplitText`), say so.
 
 ## Working with subagents
 
@@ -97,7 +92,7 @@ files/names to look at (from the table above), what "done" looks like, and when 
 The agent types live in `.claude/agents/*.md`; each one's `model:` line fixes its model, so always pass
 `subagent_type` (a bare Agent call inherits the main session's model). Standing permission (CLAUDE.md, "Delegate
 by role"): the main session delegates work below its own tier itself. Briefs live in `docs/briefs/`. Order for a
-normal change: build → `tester` → (`reviewer`, large/risky only) → main session's single final review → preview.
+normal change: build → `tester` → (`reviewer`, large/risky only) → main session's single final review → push to `main`.
 Very minor edits (typo, color, spacing, docs) skip tests and review entirely; see CLAUDE.md "Match the checking".
 
 Small tasks (a one-line fix, a version bump) are faster done directly than briefed. Don't spawn a subagent to

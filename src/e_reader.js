@@ -736,12 +736,6 @@ for(const host of [pgView, scView]){
   host.addEventListener('pointercancel',()=>{ if(BD.drag&&BD.m){ bmDragEnd(); } else { clearTimeout(BD.timer); BD.m=null; } });
   host.addEventListener('touchmove',e=>{ if(BD.drag) e.preventDefault(); },{passive:false});
 }
-function bookmarkHere(){
-  const bm=R.meta.bookmarks||[]; let a=R.pos, b=R.pos+1;
-  if(R.mode==='pages'){ a=pgFirstWord(P.page); b=P.rangeEnd; }
-  else if(R.mode==='scroll'){ a=R.pos; b=wordAtY(scView.getBoundingClientRect().bottom-4)+1; }
-  return bm.find(x=>x.i>=a && x.i<Math.max(b,a+1));
-}
 function updateChrome(){
   if(!R.meta) return;
   const ch=currentChapter(R.pos); $('#rSub').textContent=ch?ch.t:(KIND[R.meta.kind]||'');
@@ -1880,16 +1874,6 @@ function refreshPanel(){
   const html= body.dataset.aa? panelHTML() : body.dataset.sheet==='speed'? speedOptsHTML() : body.dataset.sheet==='as'? asOptsHTML() : body.dataset.sheet==='voice'? voiceSheetHTML() : null;
   if(html==null) return;
   const st=body.scrollTop; body.innerHTML=html; body.scrollTop=st; if(body.dataset.sheet==='voice'){ natStateUI(); abUI(); }
-}
-/* Aa → More settings: the Settings page over the book, with a way back */
-function openSettingsFromReader(){
-  closeSheet(); if(TTS.on) ttsStop();
-  R.inSet=true; for(const x of VIEWS) $('#v-'+x).hidden=(x!=='settings'); $('#v-reader').hidden=true; $('#tabs').hidden=true;
-  renderSettings(); requestAnimationFrame(()=>{ const r=$('#readHead'); if(r) r.scrollIntoView({block:'start'}); });
-}
-function backToBook(){
-  R.inSet=false; $('#v-settings').hidden=true; $('#v-reader').hidden=false; $('#tabs').hidden=true;
-  holdPlace(); applyLook(); relayoutSoon(); updateChrome();
 }
 function resetReading(){
   const keep={themes:S.themes, linkService:S.linkService, goalMins:S.goalMins, measuredWpm:S.measuredWpm, info:S.info};

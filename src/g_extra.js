@@ -1,5 +1,5 @@
 /* ---------- version and what's new ---------- */
-const APP_VERSION='2026.11.30.3';
+const APP_VERSION='2026.11.30.4';
 const WHATSNEW=[
   ['Bookmarks live in the text','The bookmark button now simply adds a bookmark, and it appears right in the text between words. Add two and they sit side by side. Press and hold one to drag it elsewhere (it moves from word to word), or tap it to change its colour (now with a colour picker) and the character inside it, or to remove it.'],
   ['Your own goal numbers','In Stats you can type any number of minutes for your daily goal, and any number of books for the year. A day also keeps the goal it had: if your goal was 15 and you read 17, that day stays “met” even after you raise the goal to 20.'],
@@ -68,7 +68,7 @@ async function bookBytes(id){
   return n;
 }
 async function storageSummary(el, short){
-  el=el||$('#storeUse'); if(!el) return;
+  if(!el) return;
   try{
     if(navigator.storage&&navigator.storage.estimate){ const e=await navigator.storage.estimate(); el.innerHTML= short? `<b>${fmtBytes(e.usage||0)}</b> on this phone` : `Tooz is using <b>${fmtBytes(e.usage||0)}</b> on this device${e.quota?' (space allowed: about '+fmtBytes(e.quota)+')':''}.`; }
     else el.textContent='This browser doesn’t report how much space Tooz uses.';

@@ -4,11 +4,9 @@ Tooz eReader (formerly ReadFast) is Mick's iPhone eReader: a home-screen web app
 Scroll, Speed), a library with a public-domain starter shelf, highlights/notes/bookmarks, read aloud with on-device
 voices, and "Listen offline". Everything is stored on the phone; there is no server.
 
-- **This repo, `michaelmatusikjr/ToozeReader-preview`, is where all work happens.** Its `main` is the **preview
-  app** he tests on his phone: https://michaelmatusikjr.github.io/ToozeReader-preview/ ("Tooz Preview").
-- **Live app** (what Mick reads with every day): `main` of `michaelmatusikjr/readfast-app` →
-  https://michaelmatusikjr.github.io/readfast-app/. **Never edit or push to it** except by `tools/release.sh`, on his
-  OK. Every release is logged in `docs/RELEASES.md` with how to undo it.
+- **This repo is the one and only app**, the one Mick reads with every day. `main` is what GitHub Pages serves.
+  There is no separate preview or release step any more: work on a branch, then push to `main` (see "Shipping").
+  (The older `ToozeReader-preview` and `readfast-app` repos are retired.)
 
 Read in this order, and only as far as the task needs: `docs/HANDBOOK.md` (where things are, how to work — read
 this first instead of opening big source files), `docs/DECISIONS.md` (what's been decided and why, newest first),
@@ -45,7 +43,7 @@ subagents" in the handbook); you are responsible for the result either way.
    undo, or choosing among the 3 options when they really differ. Ask **one clear question with real options**
    (use AskUserQuestion). Never hand work back to him.
 4. **Notes-only requests** ("just take notes, don't update yet") go in **Pending changes** in `docs/PRODUCT.md`.
-5. **Ship to preview automatically; release to live only after his OK.** See "Shipping" below.
+5. **Ship to `main` automatically.** He is the only user and tests on his own phone. See "Shipping" below.
 6. **His feel check is the highest-signal input.** He tests on a real iPhone. When he says how something *feels*
    (too slow, cluttered, awkward, nice), treat it as more important than any test result, and log it in
    `docs/DECISIONS.md`.
@@ -55,18 +53,17 @@ subagents" in the handbook); you are responsible for the result either way.
    and every notable call you make. Update `docs/HANDBOOK.md` when you learn where something lives or how it works,
    so the next session doesn't have to re-read source to find out.
 9. **Report in plain words.** He's new to GitHub terms. Say what changed on his phone, the version, exactly how to
-   try it ("open Tooz Preview, close it fully and reopen"), and what you couldn't test (anything needing a real
+   try it ("open Tooz, close it fully and reopen"), and what you couldn't test (anything needing a real
    iPhone: sound, lock screen, Safari quirks).
 10. **Be efficient and cheap without drifting.** Search before opening; read only what you need; don't re-read big
-    files the handbook already summarizes. Batch related small fixes into one preview release instead of many tiny
+    files the handbook already summarizes. Batch related small fixes into one push instead of many tiny
     ones. Prefer automated checks over manual review, and **add a test for every bug you fix** so it never needs a
     human again (except very minor visual or wording fixes; see "Match the checking" below).
 
 ### Standing rules
 
-- **Every preview release** bumps `APP_VERSION` (format `YYYY.MM.DD.N`) and `CACHE` in `sw.js`, and updates
-  `WHATSNEW` (both at the top of `src/g_extra.js`). `WHATSNEW` lists everything new **since the last live release**:
-  add to it across preview releases, then start a fresh list after the next live release. Don't let old items pile up.
+- **Every push to `main`** bumps `APP_VERSION` (format `YYYY.MM.DD.N`) and `CACHE` in `sw.js`, and updates
+  `WHATSNEW` (both at the top of `src/g_extra.js`). `WHATSNEW` lists what's new in recent versions: add to it as you go and trim old items so it doesn't pile up.
 - **Update the tutorial book** (`SAMPLE_HTML` in `src/f_js3.js`) whenever a change affects what it explains, and
   raise `SAMPLE_V` so existing installs get the new copy.
 - He cancelled the daily scheduled review of pending changes (Nov 17, 2026). Don't set one up again unless asked.
@@ -83,7 +80,7 @@ subagents" in the handbook); you are responsible for the result either way.
   - **Opus stays on:** interpreting notes, options for new features, debugging hard issues, final review.
   If the main session is Sonnet, it builds itself and still hands Haiku work to `mechanic`/`tester`.
   Each delegation gives a tight brief (files, names, acceptance test, when to stop). **Review happens once:** the
-  main session reviews every delegated diff before preview (after tests pass, and after `reviewer` when used).
+  main session reviews every delegated diff before pushing (after tests pass, and after `reviewer` when used).
   Tiny edits (a few lines) the main session does itself; spinning up a subagent costs more than it saves.
 - **Match the checking to the size of the change.** Very minor edits — a typo or wording fix, a color, spacing or
   font-size tweak, a doc-only change — get **no QA**: no Playwright tests, no reviewer, no new test, no screenshot.
@@ -125,33 +122,20 @@ from it where a part says `/*@@OLD:a-b@@*/`.
 
 ### Service worker and caching
 
-`sw.js` caches the app for offline use. **Bump `CACHE` in `sw.js` whenever a worker file or `sw.js` itself changes**,
+`sw.js` (source: `src/site/sw.js`) caches the app for offline use. **Bump `CACHE` whenever a worker file or the service worker itself changes**,
 or phones keep the old copy. `books/` and `voices/` paths are deliberately not cached (they're big and stored
 elsewhere). Voice models and saved audio live in the phone's private file storage (OPFS): folders `piper`,
 `audiobooks/<book id>`.
 
 ## Shipping
 
-**1. Preview (automatic, every batch of work).** Bump version/cache/What's new, build with `sh tools/build.sh`, test,
-then commit and push to this repo's `main` (GitHub Pages redeploys the preview within a minute or two). If the session
-gives you a working branch, push there too, but the preview only updates from `main`.
+Work on a branch, then push to `main`; GitHub Pages redeploys the app within a minute or two. Pushing to `main`
+happens automatically, without asking: bump version/cache/What's new, build with `sh tools/build.sh`, test, commit,
+push (a session's working branch first if it gives you one, then `git push origin <branch>:main`).
 
-`tools/build.sh` assembles `index.html` and gives the root site files the preview look (name "Tooz Preview",
-orange icon, own cache name, version marked "preview"), so it sits next to the real app on the home screen. The
-live-app versions of `sw.js`, `manifest.json` and the icons live in `src/site/`; **edit those, never the root
-copies** (the build overwrites them). Bump `CACHE` in `src/site/sw.js`.
-
-**2. Live release (only when Mick approves the preview).** Attach `michaelmatusikjr/readfast-app` with push access
-(clone to `/home/user/readfast-app`, or set `LIVE_DIR`), commit everything here, then:
-
-```
-sh tools/release.sh        # copies this repo into readfast-app as the normal Tooz app, commits "Release <ver>", pushes
-git add docs/RELEASES.md && git commit -m "Log release <ver>" && git push
-```
-
-`docs/RELEASES.md` records each release: version, preview commit, and the live commit before and after. **To undo a
-release**, in readfast-app: `git revert <live commit>` and push. Tell Mick in plain words what went live and that it
-can be undone. Afterwards log it in `docs/DECISIONS.md` and start a fresh `WHATSNEW` list next time.
+`tools/build.sh` assembles `index.html` and copies `sw.js`, `manifest.json` and the icons from `src/site/` to the repo
+root. **Edit those in `src/site/`, never the root copies** (the build overwrites them). Bump `CACHE` in
+`src/site/sw.js`. To undo a bad push, `git revert <commit>` and push.
 
 ## Tests
 

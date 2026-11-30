@@ -89,7 +89,6 @@ function statsGrow(again, goalMet){
 /* ---------- app settings (the Aa panel has mode, theme and text; the other reading options are here) ---------- */
 function renderSettings(){
   $('#settingsBody').innerHTML=`
-    ${R.inSet?`<button class="btn" type="button" id="backToBook" style="margin-bottom:10px">‹ Back to the book</button>`:''}
     <div class="topbar"><div><div class="eyebrow">Tooz eReader</div><h1>Settings</h1></div></div>
     <p class="note" style="margin:-6px 0 14px">Text size and fonts are in <b>Aa</b> inside any book. Read-aloud, auto-scroll and speed-reading options are on their own controls.</p>
     <h2>Reading</h2>
@@ -183,7 +182,6 @@ function renderSettings(){
   $('#resetBtn').onclick=()=>{ resetReading(); toast('Reading options reset'); };
   bindPanel($('#lightSet')); bindThemes();
   $('#infoSeg').onclick=e=>{ const b=e.target.closest('button[data-v]'); if(!b) return; S.info=+b.dataset.v; saveSettings(); $('#infoSeg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)); if(R.meta) updateChrome(); };
-  if($('#backToBook')) $('#backToBook').onclick=backToBook;
 }
 
 /* ---------- backup / restore ---------- */

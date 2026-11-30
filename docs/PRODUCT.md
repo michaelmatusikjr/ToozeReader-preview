@@ -8,13 +8,6 @@ and move items out of **Pending changes** once they're built.
 - **The drop, stage 2 — the pull-up pool: on hold.** Mock-ups of four takes (Nov 24: quick actions, + speed dial, quick
   dials, fits-the-moment) left him unsure he likes the pool idea at all; he asked for other ideas instead and chose
   the Nov 25 batch below. Don't rebuild the pool unless he brings it back.
-- **Backlog from Mick (Nov 25, 2026; notes only, not started).** His words, lightly tidied; checked against 2026.11.25.18.
-  1–2. *Built 2026.11.30.1 (Match phone light/dark pick; six themes with "Wild and crazy").*
-  3–8. *All built Nov 30 (2026.11.30.2–.3): keyboard never covers a field (`--kb` + reveal, end of `g_extra.js`); Contents sheet
-  as three pills with fixed search and a search-only filter (`openToc`, `tocList`, `hlList`, `R.tocOn`); wheels removed;
-  bookmarks live in the text (`bmMark`, `bmDragMove`, `bmChanged` in `e_reader.js`; `b.o` orders bookmarks sharing a
-  place; button is a plain "add"; custom colour); goals (custom numbers; each day keeps its goal in `stats[day].goal`,
-  older days use `S.goalLegacy`); toggle switches slide. All need his feel check on iPhone.*
 - **ePub gaps found by the Nov 25 check (need a decision; details in `docs/briefs/epub-check-findings.md`).** Tables
   (each cell becomes its own line; real layout medium–large, " | " joined rows small), right-to-left languages
   (medium–large), small pictures inside a sentence (medium), non-linear spine items shown inline (small; hide unless
