@@ -19,7 +19,10 @@ whole.**
 | Pages mode | `e_reader.js` | `P`, `pgLoad`, `pgSet`, `pgTurn`, `pgCheckAnchor`, `holdPlace` |
 | Scroll mode, auto-scroll, tear | `e_reader.js` | `SC`, `scShow`, `scEnsure` (never trims/prepends above the screen mid-swipe: iOS ignores the scroll correction), `asStart`, `asStop`, `tearMark`, `tearShowOnReturn` |
 | Speed mode | `e_reader.js` | `speedText`, `difficulty`, `hyphenSlow` |
-| Contents/Notes sheet in a book (bookmarks in place, search, section filter) | `e_reader.js` | `openToc`, `tocList`, `hlList`, `placeLabel`, `tocSpan`, `R.tocShowNow`; the wheels (style 'spine'): `drawSpine`, `spineUse`, `versesIn`, `kidsOf`, `pageEntries`, `wheelLabel`, `fullTitle`, `refTarget`, `S.tocStyle` |
+| Contents sheet in a book: three pills (Contents / Bookmarks / Notes), search, section filter | `e_reader.js` | `openToc`, `tocList`, `hlList`, `placeLabel`, `tocSpan`, `R.tocOn`, `tocPills`|
+| Bookmarks in the text (add, drag by word, edit) | `e_reader.js` | `bmMark`, `bmMap`, `bmDragMove`, `bmChanged`, `bmEdit`; markers are `<bm class="ibm">` before word `b.i` |
+| Keyboard lift | `g_extra.js` (end) | `--kb` CSS variable on `#sheet` |
+| Goals per day | `f_js3.js` | `dayGoalMins`, `setGoalMins`, `stats[day].goal`, `S.goalLegacy` |
 | Selection, highlights | `e_reader.js` | `SEL`, `hasSelection`, `decorate` |
 | Reading clock / stats credit | `e_reader.js`, `f_js3.js` | `CLK`, `markActivity`, `creditFor`, `recordStats` |
 | Word splitting migrations | `e_reader.js` | `dashSplitText`, `rangeJoinText`, `remapWords` |

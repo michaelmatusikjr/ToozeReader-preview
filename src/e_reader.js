@@ -94,6 +94,7 @@ function blockHTML(blk,s,e,cont){
   let h='<'+tag+(cls?' class="'+cls+'"':'')+'>';
   const wf=R.wf, W=R.words, ws=S.wordStart && t!=='pre';
   for(let k=s;k<e;k++){
+    const bl=R.bmAt&&R.bmAt.get(k); if(bl) for(const b of bl) h+=bmMark(b);
     const f=wf?(wf[k]|0):0; let c='';
     if(f){ if(f&F_I)c+=' i'; if(f&F_B)c+=' b'; if(f&F_C)c+=' c'; if(f&F_U)c+=' u'; if(f&F_N)c+=' n'; else { if(f&F_P)c+=' p'; if(f&F_S)c+=' s'; } }
     if(R.back && R.back.has(k) && !(f&F_N)) c+=' nb';
@@ -126,7 +127,7 @@ function tearHTML(t){
   return `<div class="tear" data-tear="${t}" role="note" aria-label="Previously read: everything above">${tearEdge(t%997+3,true)}<div class="tear-mid">${up}<span>Previously read</span>${up}</div>${tearEdge(t%991+7,false)}</div>`;
 }
 function sectionHTML(k){
-  const [a,b]=R.SEC[k]; const B=R.blocks; let h='';
+  const [a,b]=R.SEC[k]; const B=R.blocks; let h=''; R.bmAt=bmMap();
   const tear= SEC_TEAR && R.tear!=null && R.tear>a && R.tear<b ? R.tear : -1;
   for(let bi=blockAt(a); bi<B.length && B[bi].s<b; bi++){
     const blk=B[bi]; if(blk.e<=a) continue;
@@ -691,6 +692,50 @@ function infoText(){
   return `${pct}% · ${left}`;
 }
 let scrubbing=false;
+/* ---------- bookmarks live in the text: a small bookmark sits between words, before word b.i ----------
+   Several can share a place (they keep the order they were added in, b.o). Hold one and drag it: the text moves
+   around it by word (a word = everything between spaces). Tap one to change its colour and character. */
+ICON.markAdd=ICON.mark.replace('</svg>','<path d="M12 7.5v6M9 10.5h6"/></svg>');
+const bmSort=a=>a.sort((x,y)=>(x.i-y.i)||((x.o||x.at||0)-(y.o||y.at||0)));
+const tokStart=i=>{ i=Math.max(0,Math.min(R.n-1,i)); while(i>0 && glued(i)) i--; return i; };
+function bmMap(){ const m=new Map(); if(R.meta) (R.meta.bookmarks||[]).forEach((b,k)=>{ const l=m.get(b.i); if(l) l.push(b); else m.set(b.i,[b]); }); for(const l of m.values()) l.sort((x,y)=>(x.o||x.at||0)-(y.o||y.at||0)); return m; }
+function bmMark(b){ return `<bm class="ibm" data-k="${R.meta.bookmarks.indexOf(b)}" role="button" aria-label="Bookmark">${bmIcon(b)}</bm>\u2060`; }   /* the word joiner keeps it on the same line as the word after it */
+/* after bookmarks are added, moved, changed or removed: draw the text again around them */
+function bmChanged(){ if(!R.meta) return; bmSort(R.meta.bookmarks); touch(R.meta); updateChrome(); if(R.mode && R.mode!=='speed' && !$('#v-reader').hidden){ holdPlace(); relayoutSoon(); } }
+const BD={m:null,b:null,drag:false,timer:0,x:0,y:0,p:0};
+function bmDragMove(e){
+  const m=BD.m; m.style.pointerEvents='none'; const el=document.elementFromPoint(e.clientX,e.clientY); m.style.pointerEvents='';
+  const hit=el&&el.closest&&el.closest('w,wd'); if(!hit) return;
+  const w=hit.tagName==='WD'? hit.previousElementSibling : hit; if(!w||w.tagName!=='W') return;
+  const i=idxOf(w); if(i==null) return;
+  const rs=[...w.getClientRects()], r=rs.find(q=>e.clientY>=q.top-2&&e.clientY<=q.bottom+2)||rs[0]; if(!r) return;
+  let p= e.clientX<r.left+r.width/2? i : i+1;
+  if(p>=R.n) p=R.n-1; else if(p===i+1){ while(p<R.n-1 && glued(p)) p++; if(glued(p)) p=tokStart(p); } else p=tokStart(p);
+  const tw=wordEl(p); if(!tw||!tw.parentNode) return;
+  let n=m.nextSibling; while(n && n.nodeType===1 && n.matches('bm')) n=n.nextSibling;   /* already among the bookmarks before that word? */
+  if(n!==tw) tw.parentNode.insertBefore(m,tw);
+  BD.p=p;
+}
+function bmDragEnd(){
+  clearTimeout(BD.timer); const m=BD.m, b=BD.b, was=BD.drag; BD.m=null; BD.drag=false; if(!m) return;
+  m.classList.remove('lift'); document.body.classList.remove('bmdrag');
+  if(was){ b.i=BD.p; b.o=Date.now(); bmChanged(); }
+  else if(b) bmEdit(R.meta,b);
+}
+for(const host of [pgView, scView]){
+  host.addEventListener('pointerdown',e=>{
+    const m=e.target.closest&&e.target.closest('.ibm'); if(!m) return; e.stopPropagation();
+    const b=R.meta.bookmarks[+m.dataset.k]; if(!b) return;
+    BD.m=m; BD.b=b; BD.drag=false; BD.x=e.clientX; BD.y=e.clientY; BD.p=b.i;
+    BD.timer=setTimeout(()=>{ if(!BD.m) return; BD.drag=true; m.classList.add('lift'); document.body.classList.add('bmdrag'); try{ navigator.vibrate&&navigator.vibrate(8); }catch(_){} },380);
+  },true);
+  host.addEventListener('pointermove',e=>{ if(!BD.m) return;
+    if(BD.drag){ e.preventDefault(); bmDragMove(e); }
+    else if(Math.hypot(e.clientX-BD.x,e.clientY-BD.y)>9){ clearTimeout(BD.timer); BD.m=null; } });
+  host.addEventListener('pointerup',e=>{ if(BD.m){ e.stopPropagation(); bmDragEnd(); } },true);
+  host.addEventListener('pointercancel',()=>{ if(BD.drag&&BD.m){ bmDragEnd(); } else { clearTimeout(BD.timer); BD.m=null; } });
+  host.addEventListener('touchmove',e=>{ if(BD.drag) e.preventDefault(); },{passive:false});
+}
 function bookmarkHere(){
   const bm=R.meta.bookmarks||[]; let a=R.pos, b=R.pos+1;
   if(R.mode==='pages'){ a=pgFirstWord(P.page); b=P.rangeEnd; }
@@ -704,8 +749,6 @@ function updateChrome(){
   if(R.mode==='speed'||!R.mode) return;
   const sc=$('#rScrub'); sc.max=Math.max(1,R.n-1); if(!scrubbing) sc.value=R.pos;
   const info=infoText(); $('#rInfo').textContent=info; $('#runFoot').textContent=info; $('#runHead').textContent=ch?ch.t:R.meta.title;
-  const bh=bookmarkHere(); $('#rMark').classList.toggle('on', !!bh);
-  const bk=bh? (bh.c||'')+'|'+(bh.ch||'') : ''; if($('#rMark').dataset.bk!==bk){ $('#rMark').dataset.bk=bk; $('#rMark').innerHTML=bmIcon(bh); }
   $('#rAs').hidden=R.mode!=='scroll'; $('#rAs').classList.toggle('on', !!S.autoScroll && !TTS.mode); $('#rAs').setAttribute('aria-label',S.autoScroll?'Close auto-scroll controls':'Auto-scroll');
   $('#rTts').classList.toggle('on', !!TTS.mode); $('#rTts').innerHTML=ICON.speaker; $('#rTts').setAttribute('aria-label',TTS.mode?'Close read-aloud controls':'Read aloud'); ttsBarUI();
 }
@@ -724,24 +767,24 @@ function bmIcon(b){
 /* the little sheet for a bookmark's character and colour; changes apply and save as you make them */
 function bmEdit(meta,b,back){
   const dots=COLORS.map(([n,h])=>`<button class="swatch" type="button" data-act="bmc" data-c="${h}" aria-label="${n}" aria-pressed="${b.c===h}" style="background:${h}"></button>`).join('')
-    +`<button class="swatch none" type="button" data-act="bmc" data-c="" aria-label="No color" aria-pressed="${!b.c}"></button>`;
-  openSheet('Bookmark', `<div class="bmprev" id="bmPrev">${bmIcon(b)}</div><input class="input bmch" id="bmCh" type="text" value="${esc(b.ch||'')}" placeholder="+" aria-label="One character" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="chips bmdots" id="bmDots">${dots}</div>`, {
-    bmc:(x)=>{ if(x.dataset.c) b.c=x.dataset.c; else delete b.c; $('#bmDots').querySelectorAll('.swatch').forEach(y=>y.setAttribute('aria-pressed',y===x)); save(); },
+    +`<button class="swatch none" type="button" data-act="bmc" data-c="" aria-label="No color" aria-pressed="${!b.c}"></button>`
+    +`<label class="swatch custom${b.c&&!COLORS.some(c=>c[1]===b.c)?' on':''}" aria-label="Custom color"><input type="color" id="bmColor" value="${b.c||'#3478f6'}"></label>`;
+  openSheet('Bookmark', `<div class="bmprev" id="bmPrev">${bmIcon(b)}</div><input class="input bmch" id="bmCh" type="text" value="${esc(b.ch||'')}" placeholder="+" aria-label="One character" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="chips bmdots" id="bmDots">${dots}</div><button type="button" class="btn danger block" data-act="bmrm">Remove bookmark</button>`, {
+    bmrm:()=>{ const bm=meta.bookmarks, k=bm.indexOf(b); if(k<0) return; bm.splice(k,1); closeSheet(); if(R.meta===meta) bmChanged(); else touch(meta); toast('Bookmark removed',{label:'Undo',fn:()=>{ bm.push(b); if(R.meta===meta) bmChanged(); else touch(meta); }}); },
+    bmc:(x)=>{ if(x.dataset.c) b.c=x.dataset.c; else delete b.c; $('#bmDots').querySelectorAll('.swatch').forEach(y=>y.setAttribute('aria-pressed',y===x)); $('#bmDots .custom').classList.remove('on'); save(); },
     __back:back
   }, 'short');
-  const inp=$('#bmCh'), save=()=>{ $('#bmPrev').innerHTML=bmIcon(b); touch(meta); if(R.meta===meta) updateChrome(); if(!$('#v-words').hidden) renderNotes(); };
+  const inp=$('#bmCh'), save=()=>{ $('#bmPrev').innerHTML=bmIcon(b); if(R.meta===meta) bmChanged(); else touch(meta); if(!$('#v-words').hidden) renderNotes(); };
   inp.addEventListener('input',e=>{ if(e.isComposing) return; const g=graphemes(inp.value); if(g.length>1) inp.value=g[g.length-1]; if(inp.value) b.ch=inp.value; else delete b.ch; save(); });
+  const col=$('#bmColor'); col.addEventListener('input',()=>{ b.c=col.value.toUpperCase(); $('#bmDots').querySelectorAll('.swatch').forEach(y=>y.setAttribute('aria-pressed','false')); $('#bmDots .custom').classList.add('on'); $('#bmDots .custom').style.setProperty('--cur',b.c); save(); });
   inp.addEventListener('focus',()=>setTimeout(()=>{ try{ inp.select(); }catch(_){} },0));
   setTimeout(()=>inp.focus(),60);
 }
 $('#rMark').onclick=()=>{
-  const ex=bookmarkHere(); const bm=R.meta.bookmarks||(R.meta.bookmarks=[]);
-  if(ex){ bm.splice(bm.indexOf(ex),1); toast('Bookmark removed'); }
-  else { const ch=currentChapter(R.pos); const nb={i:R.pos, name:ch?ch.t:'', at:Date.now()}; bm.push(nb); bm.sort((a,b)=>a.i-b.i); const m=R.meta; toast('Bookmarked', {label:'Mark', fn:()=>bmEdit(m,nb)}); }
-  touch(R.meta); updateChrome();
-  const ic=$('#rMark svg'); if(ic && ic.animate && !reducedMotion()){   /* drops in when added, dips when removed */
-    if(ex) ic.animate([{transform:'scale(1)'},{transform:'scale(.78)',offset:.4},{transform:'scale(1)'}],{duration:200,easing:'ease-out'});
-    else ic.animate([{transform:'translateY(-6px)'},{transform:'translateY(1.5px)',offset:.65},{transform:'translateY(0)'}],{duration:260,easing:'ease-out'}); }
+  const bm=R.meta.bookmarks||(R.meta.bookmarks=[]);
+  const i=tokStart(R.mode==='pages'? pgFirstWord(P.page) : R.pos), ch=currentChapter(i); const nb={i, name:ch?ch.t:'', at:Date.now(), o:Date.now()}; bm.push(nb); const m=R.meta;
+  toast('Bookmarked', {label:'Mark', fn:()=>bmEdit(m,nb)}); bmChanged();
+  const ic=$('#rMark svg'); if(ic && ic.animate && !reducedMotion()) ic.animate([{transform:'translateY(-6px)'},{transform:'translateY(1.5px)',offset:.65},{transform:'translateY(0)'}],{duration:260,easing:'ease-out'});
 };
 
 /* ---------- open / close a book ---------- */
@@ -1387,10 +1430,12 @@ function bmRow(b){
 }
 function tocList(){
   const ch=R.meta.chapters||[], bm=(R.meta.bookmarks||[]).slice().sort((a,b)=>a.i-b.i);
-  const show=R.tocShowNow||'both', q=norm(R.tocQ), sc=R.tocScope&&R.tocScope.id===R.meta.id? R.tocScope.k : -1;
+  const on=R.tocOn||tocPills(), q=norm(R.tocQ), sc=R.tocScope&&R.tocScope.id===R.meta.id? R.tocScope.k : -1;
   const [lo,hi]= sc>=0&&ch[sc]? tocSpan(sc) : [0,R.n];
   const inScope=i=>i>=lo&&i<hi;
-  const wantCh=show!=='marks', wantBm=show!=='toc';
+  const wantCh=on.toc, wantBm=on.marks;
+  if(!on.toc&&!on.marks&&!on.notes) return '<p class="note">Select one of the options above.</p>';
+  const notes=()=>on.notes? hlList(q,inScope,on.toc||on.marks) : '';
   if(q){
     const chs=wantCh? ch.map((c,k)=>k).filter(k=>inScope(ch[k].i)&&norm(ch[k].t).includes(q)) : [];
     const bms=wantBm? bm.filter(b=>inScope(b.i)&&(norm(b.name).includes(q)||norm(textOf(b.i,Math.min(R.n-1,b.i+8))).includes(q))) : [];
@@ -1405,12 +1450,14 @@ function tocList(){
         const c2=currentChapter(i); return `<button class="result" type="button" data-act="res" data-i="${i}" data-l="${L}">${a>0?'…':''}${t}${b<R.n-1?'…':''}<span class="where">${esc(c2?c2.t:'')} · ${esc(placeLabel(i))}</span></button>`; }).join('');
       if(total) txt=`<div class="tochd">In the text · ${total>=5000?'5000+':total}${total>MAX?` (first ${MAX} shown)`:''}</div>`+txt;
     }
-    return (h||txt)? `<div class="list">${h}</div>${txt}` : '<p class="note">Nothing found.</p>';
+    const nt=notes();
+    return (h||txt||nt)? (h?`<div class="list">${h}</div>`:'')+nt+txt : '<p class="note">Nothing found.</p>';
   }
   if(!wantCh || !ch.length){
     const list=bm.filter(b=>inScope(b.i));
-    if(!wantCh || bm.length) return list.length? `<div class="list">${list.map(bmRow).join('')}</div>` : '<p class="note">No bookmarks yet. Tap the bookmark at the bottom of any page.</p>';
-    return '<p class="note">This document has no chapter list. Search above, or use the progress bar to move around.</p>';
+    if(wantBm) return (list.length? `<div class="list">${list.map(bmRow).join('')}</div>` : on.notes?'':'<p class="note">No bookmarks yet. Tap the bookmark at the bottom of any page.</p>')+notes();
+    if(!wantCh) return notes();
+    return '<p class="note">This document has no chapter list. Search above, or use the progress bar to move around.</p>'+notes();
   }
   const cur=currentChapter(R.pos);
   /* a very long list (the Bible's 1,189 chapters) shows books first; tap a book to show its chapters */
@@ -1430,30 +1477,24 @@ function tocList(){
     h+=`<button class="li${c===cur?' on':''}${k===open?' open':''}" type="button" data-act="${par?'tocx':'go'}" data-k="${k}" data-i="${c.i}" style="padding-left:${14+(c.d||0)*16}px"${par?` aria-expanded="${k===open}"`:''}><span class="grow">${par?(k===open?'▾ ':'▸ '):''}${esc(c.t)}</span><span class="small">${esc(placeLabel(c.i))}</span></button>`;
     while(bj<marks.length && marks[bj].i<nextI) h+=bmRow(marks[bj++]); });
   while(bj<marks.length) h+=bmRow(marks[bj++]);
-  return `<div class="list">${h}</div>`;
+  return `<div class="list">${h}</div>`+notes();
 }
-function hlList(){
-  const q=norm(R.hlQ); const hl=(R.meta.highlights||[]).slice().sort((a,b)=>a.s-b.s);
-  if(!hl.length) return '<p class="note">Select text with a long press, then pick a color to highlight it or tap Note to add a note.</p>';
-  const items=hl.filter(h=>!q||norm(textOf(h.s,h.e)).includes(q)||norm(h.note).includes(q));
-  if(!items.length) return '<p class="note">Nothing found.</p>';
-  let last=null, h='';
+function hlList(q,inScope,withHead){
+  const hl=(R.meta.highlights||[]).slice().sort((a,b)=>a.s-b.s);
+  if(!hl.length) return q?'':'<p class="note">Select text with a long press, then pick a color to highlight it or tap Note to add a note.</p>';
+  const items=hl.filter(h=>inScope(h.s)&&(!q||norm(textOf(h.s,h.e)).includes(q)||norm(h.note).includes(q)));
+  if(!items.length) return q?'':'<p class="note">Nothing here yet.</p>';
+  let last=null, h=withHead?'<div class="tochd">Notes</div>':'';
   for(const x of items){ const c=currentChapter(x.s), t=c?c.t:''; if(t!==last){ h+=`<div class="tochd">${esc(t)}</div>`; last=t; }
     h+=`<div class="hlrow"><span class="bar" style="background:var(--hl${x.c})"></span><div class="grow" data-act="go" data-i="${x.s}"><div class="t">${esc(textOf(x.s,Math.min(x.e,x.s+60)))}${x.e>x.s+60?'…':''}</div>${x.note?`<div class="nt">${esc(x.note)}</div>`:''}<div class="where">${esc(placeLabel(x.s))}</div></div><button class="icon-btn" type="button" data-act="edit" data-id="${x.id}" aria-label="Edit highlight">${ICON.more}</button></div>`; }
-  return h + (q? '' : `<button class="btn block" type="button" data-act="copyall">Copy all highlights and notes</button>`);
+  return h + (q||withHead? '' : `<button class="btn block" type="button" data-act="copyall">Copy all highlights and notes</button>`);
 }
-function tocScopeOpts(){
+function tocScopeOpts(q){
   const ch=R.meta.chapters||[]; let ks=ch.map((c,k)=>k);
   if(ch.length>150){ const maxD=Math.max(...ch.map(c=>c.d||0)); if(maxD>0) ks=ks.filter(k=>(ch[k].d||0)<maxD); }
+  if(q){ const {s,off}=buildSearchIndex(); ks=ks.filter(k=>{ const [a,b]=tocSpan(k), lo=off[Math.min(a,R.n-1)], hi=b>=R.n? s.length : off[b], p=s.indexOf(q,lo); return p>=0&&p<hi; }); }
   return `<option value="-1">Whole book</option>`+ks.map(k=>`<option value="${k}">${' '.repeat(ch[k].d||0)}${esc(ch[k].t)}</option>`).join('');
 }
-/* ---------- the wheels (contents style "spine"; Aa → More text options → Contents: List | Wheels) ----------
-   Picker wheels like the iPhone's date picker: Book | Chapter | Verse in a Bible, Part | Chapter | Page in a book
-   with parts, Chapter | Page in a plain novel. Flick with momentum; the band across the middle is the pick, and it
-   opens on where you are. When a wheel lands, the wheels to its right refill. Nothing moves until Go. A thin spine
-   down the left keeps the map: chapters, highlights, bookmarks, the drop where you are, and a ring at the pick. */
-function spineUse(){ return S.tocStyle==='spine' && (R.tocTab||'toc')==='toc' && !norm(R.tocQ); }
-function pageNo(i){ const m=/^Page ([\d,]+)/.exec(placeLabel(i)); return m? +m[1].replace(/,/g,'') : 0; }
 /* verse starts in [a,b): small raised numbers in the text */
 function versesIn(a,b){ const out=[]; if(!R.wf) return out; for(let k=a;k<b&&k<R.n;k++) if((R.wf[k]&F_P) && /^\d{1,3}$/.test(R.words[k])) out.push({t:R.words[k], i:k}); return out; }
 function hasVerses(){ if(R.vFor===R.meta.id) return R.vHas; const ch=R.meta.chapters||[]; let n=0;
@@ -1462,119 +1503,8 @@ function kidsOf(k){ const ch=R.meta.chapters||[], [a,b]=tocSpan(k), d=ch[k].d||0
   for(let j=k+1;j<ch.length&&ch[j].i<b;j++){ const dj=ch[j].d||0; if(dj>d){ if(dj<md){ md=dj; kids=[]; } if(dj===md) kids.push(j); } }
   return kids; }
 function shortTitle(j,k){ const ch=R.meta.chapters, p=k!=null? ch[k].t : null, t=ch[j].t; return p&&t.startsWith(p+' ')? t.slice(p.length+1) : t; }
-/* the name on a wheel: short ("Book I" from "Book I: Admonitions…", "XII" from "XII: The Bishop…") */
+/* a short name for a chapter: short ("Book I" from "Book I: Admonitions…", "XII" from "XII: The Bishop…") */
 function wheelLabel(j,k){ const t=shortTitle(j,k), m=/^([^:]{1,18}):\s+\S/.exec(t); return m? m[1] : t; }
-/* the name on Go: the full title; a chapter listed only as a number ("I") gets the subtitle printed under its heading */
-function fullTitle(j){ const ch=R.meta.chapters, t=ch[j].t;
-  if(!/^(?:chapter\s+)?(?:[ivxlcdm]+|\d+)\.?$/i.test(t.trim()) || !R.blocks) return t;
-  R.subT=R.subT&&R.subT.id===R.meta.id? R.subT : {id:R.meta.id};
-  if(R.subT[j]!==undefined) return R.subT[j]||t;
-  const bl=R.blocks; let lo=0, hi=bl.length-1; while(lo<hi){ const m=(lo+hi)>>1; if(bl[m].s<ch[j].i) lo=m+1; else hi=m; }
-  const hb=bl[lo], nb=bl[lo+1]; let sub='';
-  if(hb && hb.s===ch[j].i && /^h/.test(hb.t) && nb && nb.e-nb.s<=20 && (bl[lo+2]||{}).s===nb.e) sub=textOf(nb.s,nb.e-1).replace(/[.:;,]$/,'');
-  return (R.subT[j]= sub? t.replace(/\.$/,'')+'. '+sub : '')||t; }
-function pageEntries(a,b){
-  b=Math.max(a+1,b); const out=[];
-  if(R.mode==='pages'){ const p0=pageNo(a), p1=Math.max(p0,pageNo(b-1));
-    if(p0) for(let p=p0;p<=p1;p++) out.push({t:'Page '+p.toLocaleString(), i: a+Math.round((p-p0)/(p1-p0+1)*(b-a))}); }
-  if(!out.length) for(let i=a;i<b;i+=250) out.push({t:'Loc '+(i+1).toLocaleString(), i});
-  return out;
-}
-function drawSpine(el){
-  const ch=R.meta.chapters||[], sc=R.tocScope&&R.tocScope.id===R.meta.id? R.tocScope.k : -1;
-  const [lo,hi]= sc>=0&&ch[sc]? tocSpan(sc) : [0,R.n];
-  const H=el.clientHeight, PAD=14, GOH=86, U=Math.max(40,H-2*PAD), X=16;
-  const y=i=>PAD+U*(clamp(i,lo,hi)-lo)/Math.max(1,hi-lo);
-  const ks=ch.map((c,k)=>k).filter(k=>ch[k].i>=lo&&ch[k].i<hi);
-  /* the first wheel: a level of the book (with any front/back matter beside it) whose size best fits, skipping a
-     wrapper heading that holds most of the book (books in the Bible, Book I–IV in a treatise, chapters in a novel) */
-  const kidsIn=k=>ks.some(j=>j>k&&(ch[j].d||0)>(ch[k].d||0)&&ch[j].i<tocSpan(k)[1]);
-  const ds=[...new Set(ks.map(k=>ch[k].d||0))].sort((a,b)=>a-b), fit=Math.max(4,U/26);
-  const levelList=d=>ks.filter(k=>{ const dk=ch[k].d||0; return dk===d || dk<d && !kidsIn(k); });
-  const score=d=>{ const L=levelList(d); if(!L.length) return 99; const big=Math.max(...L.map(k=>{ const [a,b]=tocSpan(k); return (Math.min(b,hi)-a)/Math.max(1,hi-lo); }));
-    return Math.abs(Math.log(L.length/fit)) + (big>.5&&L.length>1? 2 : 0); };
-  const lv=ds.length? ds.reduce((best,d)=>score(d)<score(best)? d : best, ds[0]) : 0;
-  const items=levelList(lv);
-  const verses=hasVerses();
-  /* what's inside an entry: its chapters, else its verses (Bible chapter), else its pages */
-  const inside=(e,col)=>{ if(e.k!=null){ const kids=kidsOf(e.k);
-      if(kids.length>=1){ const path=[e.path, e.t].filter(Boolean).join(' · ');
-        return kids.map(j=>{ const f=fullTitle(j); return {t:wheelLabel(j,e.k), full:f, path: f.startsWith(e.full)? e.path : path, i:ch[j].i, k:j}; }); }
-      const [a,b]=tocSpan(e.k); if(verses){ const vs=versesIn(a,b); if(vs.length>=2) return vs.map(v=>({t:v.t, full:e.full+':'+v.t, path:e.path, i:v.i})); }
-      if(col===0) return pageEntries(a,b).map(p=>({t:p.t, full:e.full, path:e.path, page:1, i:p.i})); }   /* pages only beside a single level */
-    return null; };
-  const L1= items.length? items.map(k=>({t:wheelLabel(k,null), full:fullTitle(k), path:'', i:ch[k].i, k})) : pageEntries(lo,hi).map(p=>({t:p.t, full:p.t, path:'', page:1, i:p.i}));
-  /* the map */
-  let h=`<div class="whmap"><i class="sp-track" style="top:${PAD}px;height:${U}px;left:${X-2}px"></i>`;
-  if(R.pos>=lo) h+=`<i class="sp-read" style="top:${PAD}px;height:${y(R.pos)-PAD}px;left:${X-2}px"></i>`;
-  if(items.length<400) for(const k of items) h+=`<i class="sp-tick" style="top:${y(ch[k].i)}px;left:${X-5}px"></i>`;
-  h+=`</div>`;
-  for(const x of (R.meta.highlights||[])) if(x.s>=lo&&x.s<hi) h+=`<button type="button" class="sp-bead" data-h="${x.id}" style="top:${y(x.s)}px;left:${X}px;--hc:var(--hl${x.c})" aria-label="Highlight"></button>`;
-  (R.meta.bookmarks||[]).forEach((b,k)=>{ if(b.i>=lo&&b.i<hi) h+=`<button type="button" class="sp-flag" data-b="${k}" style="top:${y(b.i)}px;left:${X+4}px" aria-label="Bookmark">${bmIcon(b)}</button>`; });
-  if(R.pos>=lo&&R.pos<hi) h+=`<i class="sp-drop" style="top:${y(R.pos)}px;left:${X}px"></i>`;
-  h+=`<i class="wh-tgt" style="left:${X}px"></i><div class="whs" style="bottom:${GOH}px"><i class="wh-band"></i></div>
-    <button type="button" class="btn primary whgo"><span class="wg-t"></span><span class="wg-s"></span></button>
-    <button type="button" class="sp-card" hidden></button>`;
-  el.innerHTML=h;
-  const whs=el.querySelector('.whs'), go=el.querySelector('.whgo'), tgt=el.querySelector('.wh-tgt'), card=el.querySelector('.sp-card');
-  const cols=[];          /* {el, entries, x} */
-  const pickNow=()=>{ let e=null; for(const c of cols){ if(c.stale) break; e=c.entries[c.x]||e; } return e; };
-  let exact=null;          /* set while/after dragging the left line: Go goes to that exact spot */
-  const label=()=>{ const e=pickNow(); if(!e) return; const at= exact!=null? exact : e.i, pl=placeLabel(at);
-    go.querySelector('.wg-t').textContent='Go to '+e.full; go.querySelector('.wg-s').textContent=[e.path, e.full.includes(pl)? '' : pl].filter(Boolean).join(' · ');
-    go.dataset.i=at; tgt.style.top=y(at)+'px'; };
-  const atPos=(list,t=R.pos)=>{ let x=0; list.forEach((e,j)=>{ if(e.i<=t) x=j; }); return x; };
-  function setCols(from, target){        /* (re)build the wheels right of column `from` from its pick */
-    const t= target!=null? target : R.pos;
-    for(const c of cols.splice(from+1)) c.el.remove();
-    let parent=cols[from].entries[cols[from].x];
-    while(cols.length<3 && parent){ const list=inside(parent, cols.length-1); if(!list||!list.length) break;
-      const sel= t>=parent.i && t<(tocEnd(parent)) ? atPos(list,t) : 0;
-      addCol(list, sel); parent= list[0]&&list[0].k!=null? list[cols[cols.length-1].x] : null; }
-    layout(); label();
-  }
-  const tocEnd=e=> e.k!=null? tocSpan(e.k)[1] : e.i+1;
-  const IH=40;
-  function addCol(list, sel){
-    const c={el:document.createElement('div'), entries:list, x:sel, stale:false}; c.el.className='whc';
-    c.el.innerHTML=`<div class="whp"></div>${list.map((e,j)=>`<div class="whi" data-x="${j}">${esc(e.t)}</div>`).join('')}<div class="whp"></div>`;
-    whs.appendChild(c.el); cols.push(c); const me=cols.length-1;
-    let raf=0, tm=0;
-    c.el.addEventListener('scroll',()=>{ if(!raf) raf=requestAnimationFrame(()=>{ raf=0; shade(c);
-      const x=clamp(Math.round(c.el.scrollTop/IH),0,list.length-1);
-      if(x!==c.x){ c.x=x; exact=null; for(let j=me+1;j<cols.length;j++){ cols[j].stale=true; cols[j].el.classList.add('stale'); } label(); } });
-      clearTimeout(tm); tm=setTimeout(()=>{ if(cols[me]!==c) return; if(cols.slice(me+1).some(k=>k.stale)) setCols(me); }, 160); },{passive:true});
-    c.el.addEventListener('click',e=>{ const it=e.target.closest('.whi'); if(it) c.el.scrollTo({top:+it.dataset.x*IH, behavior:'smooth'}); });
-  }
-  function shade(c){ if(c.lastOn&&!c.lastOn.isConnected) c.lastOn=null; const mid=c.el.scrollTop/IH, a=Math.max(0,Math.floor(mid-6)), b=Math.min(c.entries.length-1,Math.ceil(mid+6)), its=c.el.children;
-    for(let j=a;j<=b;j++){ const d=Math.abs(j-mid), it=its[j+1]; it.style.opacity=Math.max(.18,1-d*.22); it.style.transform=`scale(${Math.max(.8,1-d*.05)})`; if(d<.5&&c.lastOn!==it){ if(c.lastOn) c.lastOn.classList.remove('on'); it.classList.add('on'); c.lastOn=it; } } }
-  function layout(){ const ph=(whs.clientHeight-IH)/2;
-    /* each wheel as wide as its longest name needs (within reason) */
-    const need=cols.map(c=>Math.min(16,Math.max(3,...c.entries.map(e=>e.t.length))));
-    cols.forEach((c,j)=>{ c.el.style.flex=`${need[j]} 1 0`; c.el.querySelectorAll('.whp').forEach(p=>p.style.height=ph+'px'); c.el.scrollTop=c.x*IH; c.stale=false; c.el.classList.remove('stale'); shade(c); }); }
-  addCol(L1, atPos(L1)); setCols(0);
-  go.onclick=()=>{ closeSheet(); goTo(+go.dataset.i,true); };
-  /* drag the thin line on the left to run through the whole book: every wheel follows the thumb (section, chapter,
-     verse or page), and Go goes to the exact spot under it */
-  const map=el.querySelector('.whmap'); let md=null;
-  function seek(i){
-    for(let n=0;n<cols.length;n++){ const c=cols[n], x=atPos(c.entries,i);
-      if(x!==c.x || c.stale){ c.x=x; c.el.scrollTop=x*IH; shade(c); setCols(n,i); return; } }
-  }
-  const mapTo=cy=>{ const r=el.getBoundingClientRect(), i=Math.min(hi-1,Math.round(lo+(hi-lo)*clamp((cy-r.top-PAD)/U,0,1)));
-    exact=i; seek(i); label(); };
-  map.addEventListener('pointerdown',e=>{ md=1; try{ map.setPointerCapture(e.pointerId); }catch(_){} map.classList.add('drag'); card.hidden=true; mapTo(e.clientY); e.preventDefault(); });
-  map.addEventListener('pointermove',e=>{ if(md) mapTo(e.clientY); });
-  const mapUp=()=>{ if(!md) return; md=null; map.classList.remove('drag'); };
-  map.addEventListener('pointerup',mapUp); map.addEventListener('pointercancel',mapUp);
-  const showCard=(i,html)=>{ card.innerHTML=html; card.dataset.i=i; card.hidden=false; const ch2=card.offsetHeight; card.style.top=clamp(y(i)-ch2/2,4,H-ch2-4)+'px'; };
-  el.onclick=e=>{ const bd=e.target.closest('.sp-bead'), fl=e.target.closest('.sp-flag'), cd=e.target.closest('.sp-card');
-    if(cd){ closeSheet(); goTo(+cd.dataset.i,true); return; }
-    if(!card.hidden && !e.target.closest('.sp-bead,.sp-flag')){ card.hidden=true; }
-    if(bd){ const x=R.meta.highlights.find(z=>z.id===bd.dataset.h); if(x) showCard(x.s, `<span class="t" style="--hc:var(--hl${x.c})">${esc(textOf(x.s,Math.min(x.e,x.s+40)))}${x.e>x.s+40?'…':''}</span>${x.note?`<span class="nt">${esc(x.note)}</span>`:''}<span class="where">${esc(((currentChapter(x.s)||{}).t||''))} · ${esc(placeLabel(x.s))}</span>`); return; }
-    if(fl){ const b=R.meta.bookmarks[+fl.dataset.b]; if(b) showCard(b.i, `<span class="bt">${bmIcon(b)}${esc(placeLabel(b.i))}</span><span class="where">${esc(((currentChapter(b.i)||{}).t||''))}${b.name&&b.name!==(currentChapter(b.i)||{}).t?' · '+esc(b.name):''}</span>`); return; }
-  };
-}
 /* a typed reference ("rev 22 3", "jn 3:16", "1 cor 13") in a book with verses */
 const REF_ABBR={jn:'john',jhn:'john',jon:'jonah',jnh:'jonah',jdg:'judges',judg:'judges',jud:'jude',jde:'jude',mk:'mark',mrk:'mark',mt:'matthew',mat:'matthew',lk:'luke',luk:'luke',php:'philippians',phil:'philippians',phm:'philemon',philem:'philemon',ps:'psalms',psa:'psalm',psalm:'psalm',ez:'ezekiel',ezk:'ezekiel',sos:'song',rv:'revelation',rm:'romans',ro:'romans',gn:'genesis',ex:'exodus',lv:'leviticus',nm:'numbers',nu:'numbers',dt:'deuteronomy',jas:'james',jm:'james',co:'corinthians',cor:'corinthians',th:'thessalonians',thes:'thessalonians',ti:'timothy',tim:'timothy',pe:'peter',pt:'peter',jo:'john',sa:'samuel',sam:'samuel',ki:'kings',kgs:'kings',ch:'chronicles',chr:'chronicles'};
 function refTarget(q){
@@ -1591,49 +1521,40 @@ function refTarget(q){
     if(m[4]){ const [a,b]=tocSpan(j), v=versesIn(a,b).find(v=>v.t===m[4]); if(!v) return null; t+=':'+m[4]; i=v.i; } }
   return {t, i};
 }
+const TOC_PILLS=[['toc','Contents'],['marks','Bookmarks'],['notes','Notes']];
+function tocPills(){ const v=LS.get('tocPills',null)||{}; return {toc:v.toc!==false, marks:v.marks!==false, notes:!!v.notes}; }
 function openToc(tab, inPlace){
   if(R.mode==='speed' && R.playing) pause();
-  let t=tab||R.tocTab||'toc'; R.tocTab=t;
-  if(t==='marks'){ t='toc'; R.tocShowNow='marks'; } else if(tab) R.tocShowNow=LS.get('tocShow','both');
-  if(!(R.meta.bookmarks||[]).length) R.tocShowNow='both';
-  if(R.tocFor!==R.meta.id){ R.tocFor=R.meta.id; R.tocQ=''; R.hlQ=''; }
-  const ch=R.meta.chapters||[], nb=(R.meta.bookmarks||[]).length, sc=R.tocScope&&R.tocScope.id===R.meta.id? R.tocScope.k : -1;
-  const seg=`<div class="seg" id="tocTabs">${[['toc','Contents'],['hls','Notes']].map(([k,l])=>`<button type="button" data-act="tab" data-t="${k}" aria-pressed="${t===k}">${l}</button>`).join('')}</div>`;
-  let body;
-  if(t==='toc'){
-    body=`<div class="tocbar"><input class="input" id="tocQ" type="search" placeholder="Search this book" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(R.tocQ||'')}">${ch.length?`<label class="icon-btn tocflt${sc>=0?' on':''}" aria-label="Show one section">${ICON.filter}<select id="tocScope">${tocScopeOpts()}</select></label>`:''}</div>`
-      +(sc>=0&&ch[sc]?`<div class="tocscope"><span>${esc(ch[sc].t)}</span><button class="icon-btn" type="button" data-act="unscope" aria-label="Show the whole book">${ICON.close}</button></div>`:'')
-      +(nb&&S.tocStyle!=='spine'?`<div class="seg tocshow" id="tocShowSeg">${[['both','Both'],['toc','Contents'],['marks','Bookmarks']].map(([k,l])=>`<button type="button" data-act="show" data-s="${k}" aria-pressed="${R.tocShowNow===k}">${l}</button>`).join('')}</div>`:'')
-      +`<div id="tocOut">${spineUse()?'<div class="spnmap" id="spine"></div>':tocList()}</div>`;
-  } else {
-    body=`<input class="input" id="hlQ" type="search" placeholder="Search highlights and notes" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(R.hlQ||'')}"><div id="tocOut">${hlList()}</div>`;
-  }
+  if(R.tocFor!==R.meta.id){ R.tocFor=R.meta.id; R.tocQ=''; }
+  if(tab==='marks') R.tocOn={toc:false,marks:true,notes:false};
+  else if(tab==='hls') R.tocOn={toc:false,marks:false,notes:true};
+  else if(tab||!R.tocOn) R.tocOn=tocPills();
+  const ch=R.meta.chapters||[], sc=R.tocScope&&R.tocScope.id===R.meta.id? R.tocScope.k : -1, q0=norm(R.tocQ);
+  const body=`<div class="tocpills" id="tocPills">${TOC_PILLS.map(([k,l])=>`<button type="button" class="tpill" data-act="pill" data-p="${k}" aria-pressed="${!!R.tocOn[k]}">${l}</button>`).join('')}</div>`
+    +`<div class="tocbar"><input class="input" id="tocQ" type="search" placeholder="Search this book" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(R.tocQ||'')}">${ch.length?`<label class="icon-btn tocflt${sc>=0?' on':''}" id="tocFlt" aria-label="Show one section"${q0?'':' hidden'}>${ICON.filter}<select id="tocScope">${tocScopeOpts(q0)}</select></label>`:''}</div>`
+    +(sc>=0&&ch[sc]?`<div class="tocscope"><span>${esc(ch[sc].t)}</span><button class="icon-btn" type="button" data-act="unscope" aria-label="Show the whole book">${ICON.close}</button></div>`:'')
+    +`<div id="tocOut">${tocList()}</div>`;
   const acts={
-    tab:(b)=>{ R.tocTab=b.dataset.t; openToc(b.dataset.t, true); },
-    show:(b)=>{ R.tocShowNow=b.dataset.s; LS.set('tocShow',R.tocShowNow); b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)); $('#tocOut').innerHTML=tocList(); },
+    pill:(b)=>{ const k=b.dataset.p; R.tocOn[k]=!R.tocOn[k]; LS.set('tocPills',R.tocOn); b.setAttribute('aria-pressed',R.tocOn[k]); $('#tocOut').innerHTML=tocList(); },
     unscope:()=>{ R.tocScope=null; openToc(); },
-    tocx:(b)=>{ const k=+b.dataset.k; const was=R.tocOpen&&R.tocOpen.id===R.meta.id&&R.tocOpen.k===k; R.tocOpen={id:R.meta.id, k: was? -1 : k}; openToc(); setTimeout(()=>{ const o=$('#sheet .li.open'); o&&o.scrollIntoView({block:'start'}); },40); },
+    tocx:(b)=>{ const k=+b.dataset.k; const was=R.tocOpen&&R.tocOpen.id===R.meta.id&&R.tocOpen.k===k; R.tocOpen={id:R.meta.id, k: was? -1 : k}; $('#tocOut').innerHTML=tocList(); setTimeout(()=>{ const o=$('#sheet .li.open'); o&&o.scrollIntoView({block:'start'}); },40); },
     go:(b)=>{ closeSheet(); goTo(+b.dataset.i, true); },
     res:(b)=>{ const i=+b.dataset.i, len=+b.dataset.l; closeSheet(); goTo(i,true).then(()=>flashFound(i,len)); },
-    bmedit:(b)=>{ const x=R.meta.bookmarks[+b.dataset.k]; if(x) bmEdit(R.meta,x,()=>openToc('marks')); },
-    rmbm:(b)=>{ const bm=R.meta.bookmarks, k=+b.dataset.k, gone=bm[k]; bm.splice(k,1); touch(R.meta); updateChrome(); openToc();
-      toast('Bookmark deleted', {label:'Undo', fn:()=>{ bm.push(gone); bm.sort((a,c)=>a.i-c.i); touch(R.meta); updateChrome(); if(!$('#sheet').hidden) openToc(); }}); },
+    bmedit:(b)=>{ const x=R.meta.bookmarks[+b.dataset.k]; if(x) bmEdit(R.meta,x,()=>openToc()); },
+    rmbm:(b)=>{ const bm=R.meta.bookmarks, k=+b.dataset.k, gone=bm[k]; bm.splice(k,1); bmChanged(); $('#tocOut').innerHTML=tocList();
+      toast('Bookmark deleted', {label:'Undo', fn:()=>{ bm.push(gone); bmChanged(); if(!$('#sheet').hidden && $('#tocOut')) $('#tocOut').innerHTML=tocList(); }}); },
     edit:(b)=>{ const h=R.meta.highlights.find(x=>x.id===b.dataset.id); if(h) openHlMenu(h); },
     copyall:async()=>{ const txt=R.meta.title+'\n\n'+R.meta.highlights.slice().sort((a,b)=>a.s-b.s).map(h=>'“'+textOf(h.s,h.e)+'” — '+(hasVerses()? verseRef(h.s,h.e) : placeCite(h.s)||R.meta.title)+(h.note?'\nNote: '+h.note:'')).join('\n\n'); try{ await navigator.clipboard.writeText(txt); toast('Copied '+R.meta.highlights.length+' highlight'+(R.meta.highlights.length===1?'':'s')); }catch(e){ toast('Couldn’t copy on this device.'); } }
   };
   /* already open: swap the contents in place, so quick taps inside the sheet aren't eaten as ghost taps */
-  const cls='toc'+(S.tocStyle==='spine'&&t==='toc'?' spine':'');
-  const sh=$('#sheet'); if(!sh.hidden && sh.classList.contains('toc') && (!tab||inPlace)){ sheetActs=acts; sh.className=cls;
-    /* keep the Contents | Notes control itself, so the drop slides across instead of growing in anew */
-    const tabs=$('#tocTabs'), pane=$('#tocPane');
-    if(tabs&&pane){ tabs.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.t===t)); pane.innerHTML=body; }
-    else sh.querySelector('.sheet-body').innerHTML=seg+`<div id="tocPane">${body}</div>`; }
-  else openSheet(R.meta.title, seg+`<div id="tocPane">${body}</div>`, acts, cls);
-  const sp=$('#spine'); if(sp) requestAnimationFrame(()=>drawSpine(sp));
-  const out=$('#tocOut'), inp=$('#tocQ')||$('#hlQ'); let tm=null;
-  inp.addEventListener('input',()=>{ clearTimeout(tm); tm=setTimeout(()=>{ if(t==='toc'){ R.tocQ=inp.value; if(spineUse()){ if(!$('#spine')){ out.innerHTML='<div class="spnmap" id="spine"></div>'; drawSpine($('#spine')); } } else out.innerHTML=tocList(); } else { R.hlQ=inp.value; out.innerHTML=hlList(); } }, t==='toc'?260:120); });
+  const sh=$('#sheet'); if(!sh.hidden && sh.classList.contains('toc') && (!tab||inPlace)){ sheetActs=acts; sh.querySelector('.sheet-body').innerHTML=body; }
+  else openSheet(R.meta.title, body, acts, 'toc');
+  const out=$('#tocOut'), inp=$('#tocQ'); let tm=null;
+  inp.addEventListener('input',()=>{ clearTimeout(tm); tm=setTimeout(()=>{ R.tocQ=inp.value; const q=norm(R.tocQ), fl=$('#tocFlt'), se=$('#tocScope');
+    if(fl){ fl.hidden=!q; if(q&&se){ se.innerHTML=tocScopeOpts(q); se.value=String(R.tocScope&&R.tocScope.id===R.meta.id? R.tocScope.k : -1); } }
+    out.innerHTML=tocList(); }, 260); });
   const sel=$('#tocScope'); if(sel){ sel.value=String(sc); sel.addEventListener('change',()=>{ const k=+sel.value; R.tocScope= k>=0? {id:R.meta.id,k} : null; openToc(); }); }
-  if(t==='toc' && tab && !inPlace && !R.tocQ && !spineUse()) setTimeout(()=>{ const on=$('#sheet .li.on')||$('#sheet .li.open'); on&&on.scrollIntoView({block:'center'}); },30);
+  if(tab && !inPlace && !R.tocQ && R.tocOn.toc) setTimeout(()=>{ const on=$('#sheet .li.on')||$('#sheet .li.open'); on&&on.scrollIntoView({block:'center'}); },30);
 }
 
 /* ---------- search ---------- */
@@ -1817,7 +1738,6 @@ function panelHTML(){
       ${pRange('lineH','Line spacing',1.2,2.2,0.05)}
       ${pSeg('margin',[['narrow','Narrow'],['normal','Normal'],['wide','Wide']],'Margins')}
       ${pSeg('para',[['indent','Indented'],['spaced','Spaced'],['both','Spaced and indented']],'Paragraphs')}
-      ${pSeg('tocStyle',[['list','List'],['spine','Wheels']],'Contents')}
       ${pToggle('justify','Justify text')}
       ${pToggle('hyphen','Hyphenation','Breaks long words at line ends for even spacing.')}
       ${pToggle('boldText','Bold text')}
@@ -1828,7 +1748,6 @@ function panelHTML(){
       <div class="set"><div class="hd"><label>Focus letter color</label></div><div class="chips" data-set="focusColor" data-type="seg" style="align-items:center">${COLORS.map(([n,c])=>`<button class="swatch" type="button" data-v="${c}" aria-label="${n}" aria-pressed="${S.focusColor.toLowerCase()===c.toLowerCase()}" style="background:${c}"></button>`).join('')}<label class="note" style="display:flex;align-items:center;gap:8px">Custom <input type="color" data-set="focusColor" data-type="text" value="${esc(S.focusColor)}"></label></div></div>
       ${pToggle('context','Show the sentence when paused')}
       ${pToggle('boldText','Bold text')}
-      ${pSeg('tocStyle',[['list','List'],['spine','Wheels']],'Contents')}
       </div>
       <p class="note" style="margin:6px 0 0">Speed, pauses and the speed ramp are under ${ICON.gear} on the Speed controls.</p>`);
   }

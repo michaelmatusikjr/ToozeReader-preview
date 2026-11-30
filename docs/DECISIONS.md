@@ -5,6 +5,14 @@ feel-check feedback goes here too. Older history (before Nov 22) is summarized i
 
 ## 2026-11-30
 
+- **Mick — "Let's just do them all"; push to main.** Claude built the rest of the Nov 25 backlog (2026.11.30.2–.3):
+  keyboard, Contents pills, wheels removed, in-line bookmarks, goals. Calls: Contents pills default to Contents +
+  Bookmarks on (as the old "Both"), saved per phone; "Notes" shows highlights/notes grouped by chapter; the filter lists
+  only chapters containing the search; a bookmark's place is the word it sits before (never inside a glued word run);
+  tapping a bookmark opens its editor, which now also has Remove; a day with no saved goal uses the goal in force at
+  this release (`S.goalLegacy`). Dragging uses press-and-hold 0.4 s, then the marker moves in the text word by word live.
+  Not testable here (needs his iPhone): the real touch drag in Pages mode (page swipes vs drag), keyboard lift, motion.
+
 - **Claude — started the Nov 25 backlog (scheduled run), preview 2026.11.30.1, pushed to the working branch only.**
   Built items 1, 2 and 8: six themes (existing installs get "Wild and crazy" once, `S.wildAdded`), Match phone with his
   own light / dark theme (`S.themeLight`, `S.themeDark`; night switch still wins), switches slide instead of jumping

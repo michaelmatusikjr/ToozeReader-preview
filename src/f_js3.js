@@ -5,10 +5,13 @@
 /* ---------- stats and daily goal ---------- */
 /* today's reading toward the daily goal: the small circle in the reader (only when a goal is set) */
 function todayMs(){ const st=LS.get('stats',{}); return (st[dayKey()]||{}).ms||0; }
+/* the goal (in minutes) a day is judged by: today uses the current goal, earlier days keep the goal they were read under */
+function dayGoalMins(k,st){ if(k===dayKey()) return S.goalMins||0; const g=st&&st[k]&&st[k].goal; return g>=0&&g!=null? g : (S.goalLegacy||0); }
+function setGoalMins(v){ v=Math.max(0,Math.min(1440,Math.round(+v)||0)); S.goalMins=v; const st=LS.get('stats',{}), k=dayKey(); if(st[k]){ st[k].goal=v; LS.set('stats',st); } saveSettings(); }
 function updateToday(){ try{ goalRing(); }catch(e){} }
 function recordStats(ms, words){
   if(words<1||ms<500) return; const st=LS.get('stats',{}); const k=dayKey(); const d=st[k]||{ms:0,words:0};
-  const before=d.ms; d.ms+=ms; d.words+=words; st[k]=d; LS.set('stats',st);
+  const before=d.ms; d.ms+=ms; d.words+=words; d.goal=S.goalMins||0; st[k]=d; LS.set('stats',st);
   const goal=(S.goalMins||0)*60000;
   if(goal && before<goal && d.ms>=goal){ toast('You’ve reached your reading goal of '+S.goalMins+' minute'+(S.goalMins===1?'':'s')+'.', null, 7000); try{ Drop.celebrate(); }catch(e){} }
   updateToday();
@@ -18,11 +21,11 @@ function renderStats(again){
   let tw=0,tms=0; for(const k of days){ tw+=st[k].words; tms+=st[k].ms; }
   const today=st[dayKey()]||{ms:0,words:0};
   const goal=(S.goalMins||0)*60000;
-  const met=(k)=>goal ? (st[k]?.ms||0)>=goal : (st[k]?.words||0)>0;
+  const met=(k)=>{ const g=dayGoalMins(k,st)*60000; return g ? (st[k]?.ms||0)>=g : (st[k]?.words||0)>0; };
   let streak=0; const d=new Date(); if(!met(dayKey(d))) d.setDate(d.getDate()-1);
   while(met(dayKey(d))){ streak++; d.setDate(d.getDate()-1); }
   const avg=tms>0?Math.round(tw/(tms/60000)):0; const fin=LIB.filter(x=>x.finished).length;
-  const week=[]; for(let q=6;q>=0;q--){ const x=new Date(); x.setDate(x.getDate()-q); const k=dayKey(x); week.push({k, lbl:x.toLocaleDateString(undefined,{weekday:'short'}).slice(0,2), m:Math.round((st[k]?.ms||0)/60000), met:goal&&(st[k]?.ms||0)>=goal}); }
+  const week=[]; for(let q=6;q>=0;q--){ const x=new Date(); x.setDate(x.getDate()-q); const k=dayKey(x); week.push({k, lbl:x.toLocaleDateString(undefined,{weekday:'short'}).slice(0,2), m:Math.round((st[k]?.ms||0)/60000), met:!!dayGoalMins(k,st)&&(st[k]?.ms||0)>=dayGoalMins(k,st)*60000}); }
   const max=Math.max(1, S.goalMins||0, ...week.map(w=>w.m));
   const todayMin=Math.round(today.ms/60000);
   const pct=goal?Math.min(100,Math.round(100*today.ms/goal)):0;
@@ -30,7 +33,7 @@ function renderStats(again){
     <div class="chart">
       <div class="topbar" style="padding:0"><h2>Daily reading goal</h2><span class="val" style="font-family:var(--f-mono);color:var(--accent)">${S.goalMins?S.goalMins+' min':'Off'}</span></div>
       ${S.goalMins?`<p class="note" style="margin:6px 0 0">${todayMin} of ${S.goalMins} minutes today${pct>=100?' · goal reached':''}</p><div class="goalbar"><i data-k="g" data-to="${pct}" style="width:${pct}%"></i></div>`:'<p class="note" style="margin:6px 0 0">Pick a daily target. Time counts in every reading mode.</p>'}
-      <div class="chips" id="goalChips" style="margin-top:10px">${[0,10,15,20,30,45,60].map(v=>`<button class="chip" type="button" data-goal="${v}" aria-pressed="${(S.goalMins||0)===v}">${v?v+' min':'Off'}</button>`).join('')}</div>
+      <div class="chips" id="goalChips" style="margin-top:10px">${[0,10,15,20,30,45,60].map(v=>`<button class="chip" type="button" data-goal="${v}" aria-pressed="${(S.goalMins||0)===v}">${v?v+' min':'Off'}</button>`).join('')}<input class="chip chipnum" id="goalCustom" type="number" inputmode="numeric" min="1" max="1440" placeholder="min" aria-label="Custom minutes"${[0,10,15,20,30,45,60].includes(S.goalMins||0)?'':' value="'+S.goalMins+'" aria-pressed="true"'}></div>
     </div>
     <div class="tiles">
       <div class="tile"><div class="v">${todayMin}</div><div class="k">Minutes today</div></div>
@@ -47,7 +50,9 @@ function renderStats(again){
     </div>
     <p class="note">Time counts while you turn pages, scroll, speed read or listen. Time stops when you switch apps or lock the phone. If you don’t touch the screen for ${S.idleMins||5} minutes (change this in Settings), that stretch counts only as long as the text usually takes you.</p>`;
   $('#yearChips').addEventListener('click',e=>{ const b=e.target.closest('[data-ygoal]'); if(!b) return; S.yearGoal=+b.dataset.ygoal; saveSettings(); renderStats(true); });
-  $('#goalChips').addEventListener('click',e=>{ const b=e.target.closest('[data-goal]'); if(!b) return; S.goalMins=+b.dataset.goal; saveSettings(); renderStats(true); });
+  $('#goalChips').addEventListener('click',e=>{ const b=e.target.closest('[data-goal]'); if(!b) return; setGoalMins(+b.dataset.goal); renderStats(true); });
+  $('#goalCustom').addEventListener('change',e=>{ const v=+e.target.value; if(v>=1){ setGoalMins(v); renderStats(true); } });
+  $('#yearCustom').addEventListener('change',e=>{ const v=Math.round(+e.target.value); if(v>=1){ S.yearGoal=Math.min(9999,v); saveSettings(); renderStats(true); } });
   statsGrow(again, !!goal && today.ms>=goal);
 }
 /* Bars and fills grow in when the chart scrolls into view (the week, the daily goal, the year goal), staggered left to
@@ -1153,13 +1158,13 @@ function showView(v){
 }
 const TABS={library:['book','Library'], words:['note','Notes'], stats:['stats','Stats'], settings:['gear','Settings']};
 document.querySelectorAll('#tabs button').forEach(b=>{ const [ic,l]=TABS[b.dataset.tab]; b.innerHTML=ICON[ic]+l; b.onclick=()=>showView(b.dataset.tab); });
-$('#rBack').innerHTML=ICON.back; $('#rToc').innerHTML=ICON.toc; $('#rMark').innerHTML=ICON.mark; $('#rTts').innerHTML=ICON.speaker;
+$('#rBack').innerHTML=ICON.back; $('#rToc').innerHTML=ICON.toc; $('#rMark').innerHTML=ICON.markAdd; $('#rTts').innerHTML=ICON.speaker;
 $('#bSent').innerHTML=ICON.bsent; $('#bWord').innerHTML=ICON.back; $('#fWord').innerHTML=ICON.fwd; $('#fSent').innerHTML=ICON.fsent;
 $('#wpmDown').innerHTML=ICON.minus; $('#wpmUp').innerHTML=ICON.plus; $('#asDown').innerHTML=ICON.minus; $('#asUp').innerHTML=ICON.plus; $('#asPlay').innerHTML=ICON.play;
 $('#defineBtn').innerHTML=ICON.define+'Define'; $('#markBtn').innerHTML=ICON.mark+'Bookmarks';
 
 /* ---------- sample book ---------- */
-const SAMPLE_V=29;
+const SAMPLE_V=31;
 const SAMPLE_HTML=`
 <h2>Welcome to Tooz eReader</h2>
 <p>This short book is a tour of Tooz. It opens by itself the first time you use the app. When you close it, Tooz asks whether to keep it in your library or tuck it away in <strong>Settings → Tutorial</strong>, where you can open it again any time.</p>
@@ -1196,7 +1201,7 @@ const SAMPLE_HTML=`
 <hr>
 <p>A row of stars like the one above marks a break in the story. Books you import keep their breaks, headings, <em>italics</em>, quotations and lists.</p>
 <h2>Getting around</h2>
-<p>The list icon at the top opens the contents, with your bookmarks in their places between the chapters, and a Notes tab with this book’s highlights and notes. Each has its own search; the contents search looks through the whole book, and the filter icon narrows the contents to one part of it. In very long books, like the Bible, the contents show the books first; tap one to see its chapters. In Aa, under More text options, you can switch the contents to Wheels: flick to a book, chapter and verse (in a novel, a chapter and page), then tap Go. In a Bible you can also type a reference like “jn 3:16” in the contents search. The bookmark at the bottom marks the page you are on, and the bar above it lets you drag to anywhere in the book.</p>
+<p>The list icon at the top opens three on/off pills: <strong>Contents</strong>, <strong>Bookmarks</strong> and <strong>Notes</strong> (this book’s highlights and notes). Turn on any of them; bookmarks sit in their places between the chapters. The search under them looks through the whole book, and the filter icon that appears once you type narrows the list to the chapters that contain it. In very long books, like the Bible, the contents show the books first; tap one to see its chapters. In a Bible you can also type a reference like “jn 3:16” in the contents search. The bookmark button at the bottom adds a bookmark in the text, right where you are; tap it twice and two bookmarks sit side by side. Press and hold a bookmark in the text to drag it somewhere else (it jumps from word to word), or tap it to change its colour and the character inside it. The bar above lets you drag to anywhere in the book.</p>
 <p>After any jump, a <strong>Back to where you were</strong> button appears, so a quick look ahead never costs you your place. Wherever you land, nothing moves until you press play.</p>
 <h2>Read aloud</h2>
 <p>Tap the speaker at the bottom to open the audio controls. Nothing plays yet: tap a word to choose where to start, then press <strong>play</strong>. Each word is marked as it is spoken and the page turns by itself. Tap another word while it plays to jump there. The arrows go back or forward a sentence, and the slider sets the speed. The controls stay on screen until you tap the speaker again to close them.</p>

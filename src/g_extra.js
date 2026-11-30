@@ -1,6 +1,10 @@
 /* ---------- version and what's new ---------- */
-const APP_VERSION='2026.11.30.1';
+const APP_VERSION='2026.11.30.3';
 const WHATSNEW=[
+  ['Bookmarks live in the text','The bookmark button now simply adds a bookmark, and it appears right in the text between words. Add two and they sit side by side. Press and hold one to drag it elsewhere (it moves from word to word), or tap it to change its colour (now with a colour picker) and the character inside it, or to remove it.'],
+  ['Your own goal numbers','In Stats you can type any number of minutes for your daily goal, and any number of books for the year. A day also keeps the goal it had: if your goal was 15 and you read 17, that day stays “met” even after you raise the goal to 20.'],
+  ['The keyboard stays out of the way','When the on-screen keyboard opens, the box you are typing in moves up above it.'],
+  ['A simpler contents sheet','The list icon now opens one sheet with three on/off pills: Contents, Bookmarks and Notes. Turn on any one, two or all three. Search sits under the pills, and its filter button appears once you start typing and lists only the chapters that contain what you searched for. The pills and search stay put while the list scrolls. The Wheels option is gone.'],
   ['Six themes, and your pick for Match phone','Settings → Themes now holds up to six, with a new “Wild and crazy” one. Choose Match phone to pick which theme is used when your phone is in light mode and which in dark mode. Switch theme at night still wins. Switches also slide smoothly when settings redraw.'],
   ['Your own themes','Settings → Themes holds up to six themes. Tap one to use it, tap its pencil to change its page, text and accent colours (you see it change as you pick), or tap + to make a new one. Any theme can be changed or deleted. The whole app, not just the page, now takes on your theme. “Switch theme at night” is here too and picks from your themes.'],
   ['See and clear what’s stored','Settings → Storage lists everything Tooz keeps on your phone, biggest first: each book, each book’s saved audio and each voice. Swipe one to the left to delete it; Undo brings it back. A starter-shelf book keeps your notes and place and simply downloads again when you open it.'],
@@ -17,7 +21,6 @@ const WHATSNEW=[
   ['Exact quotes','Copied and shared quotes from the Bible now say “John 3:16–18 (KJV)”; from other books they name the part and chapter.'],
   ['Messages at the top','Little messages like “Bookmarked” now drop in at the top of the screen in your theme’s colours (in a book, the page’s colours), and you can flick them away up or to the side.'],
   ['Contents and notes in one place','The list icon at the top of a book opens one sheet with two tabs. Contents shows your bookmarks right where they fall between the chapters (switch between both, contents only or bookmarks only), searches the whole book, and the filter icon narrows it to one part. Notes holds this book’s highlights and notes with their own search. The separate notes and search buttons are gone, and the drop marks the chapter you’re in.'],
-  ['Contents wheels','In a book, Aa → More text options → Contents → Wheels turns the contents into picker wheels like the iPhone’s date picker: Book, Chapter and Verse in a Bible, or Chapter and Page in a novel. Flick to choose; it opens on where you are, and the Go button below says exactly where you’ll go. A thin line down the left still shows your highlights, bookmarks and place; drag along it to race through the whole book: every wheel follows, and Go takes you to the exact page under your thumb.'],
   ['Type a Bible reference','In a Bible, type a reference like “jn 3:16” or “rev 22 3” in the contents search and the first result takes you straight there.'],
   ['The drop','The accent colour is now one living drop. It rests on the tab bar under your current tab and slides to the next tab when you switch. In Pages and Scroll it is your progress in a book: with the controls up it is the scrubber’s handle, and when they hide it drips down to ride along the bottom edge. Leaving the book, it travels on to the tab you go to. Selected options in settings and in Aa flow from the old choice to the new one; theme swatches and fonts get a ring that slides across.'],
   ['Page info no longer covers text','With the controls hidden, the page number and time left at the bottom sit below the last line instead of on top of it.'],
@@ -289,9 +292,27 @@ function yearHTML(st, met){
   return `<div class="chart" id="yearBox">
       <div class="topbar" style="padding:0"><h2>${yr} in books</h2><span class="val" style="font-family:var(--f-mono);color:var(--accent)">${thisYear}${goal?' / '+goal:''}</span></div>
       ${goal?`<p class="note" style="margin:6px 0 0">${thisYear} of ${goal} books finished${thisYear>=goal?' · goal reached':thisYear>=pace?' · on pace':' · '+Math.max(1,Math.ceil(pace-thisYear))+' behind pace'}</p><div class="goalbar"><i data-k="y" data-to="${Math.min(100,Math.round(100*thisYear/goal))}" style="width:${Math.min(100,Math.round(100*thisYear/goal))}%"></i></div>`:'<p class="note" style="margin:6px 0 0">Set a goal for the number of books to finish this year.</p>'}
-      <div class="chips" id="yearChips" style="margin-top:10px">${[0,6,12,24,36,52].map(v=>`<button class="chip" type="button" data-ygoal="${v}" aria-pressed="${goal===v}">${v?v+' books':'Off'}</button>`).join('')}</div>
+      <div class="chips" id="yearChips" style="margin-top:10px">${[0,6,12,24,36,52].map(v=>`<button class="chip" type="button" data-ygoal="${v}" aria-pressed="${goal===v}">${v?v+' books':'Off'}</button>`).join('')}<input class="chip chipnum" id="yearCustom" type="number" inputmode="numeric" min="1" max="9999" placeholder="books" aria-label="Custom number of books"${[0,6,12,24,36,52].includes(goal)?'':' value="'+goal+'" aria-pressed="true"'}></div>
       <div class="tiles" style="margin-top:12px"><div class="tile"><div class="v">${best}</div><div class="k">Longest streak (days)</div></div><div class="tile"><div class="v">${list.length}</div><div class="k">Books finished, all time</div></div></div>
       ${years.length?years.map(y=>{ const L=byYear.get(y); return `<details class="tdet yr"${y===yr?' open':''}><summary>${y} <span>· ${L.length} book${L.length===1?'':'s'}</span></summary><div class="list">${L.map(r=>`<div class="li" style="cursor:default"><span class="grow" style="min-width:0"><b>${esc(r.title)}</b><span class="small" style="display:block">${r.author?esc(r.author)+' · ':''}${fmtDay(r.at)}${r.rating?' · <span style="color:var(--accent)">'+starsTxt(r.rating)+'</span>':''}</span></span></div>`).join('')}</div></details>`; }).join(''):'<p class="note">Books you finish, in your library or archive, are listed here by year.</p>'}
       ${undated?`<p class="note">Not counted by year: ${undated} book${undated===1?'':'s'} marked finished before Tooz recorded finish dates.</p>`:''}
     </div>`;
 }
+
+/* ---------- the keyboard never covers the field being typed into ----------
+   --kb is how tall the on-screen keyboard is (sheets sit above it); a focused field is scrolled into the visible part. */
+(function(){
+  const vv=window.visualViewport; if(!vv) return;
+  let t=0;
+  const kb=()=>Math.max(0, Math.round(window.innerHeight-vv.height-vv.offsetTop));
+  const isField=el=>el&&el.matches&&el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),textarea,[contenteditable=true]');
+  function reveal(){
+    const el=document.activeElement; if(!isField(el)) return;
+    const r=el.getBoundingClientRect(), bottom=vv.offsetTop+vv.height-10;
+    if(r.bottom>bottom || r.top<vv.offsetTop){ try{ el.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){ el.scrollIntoView(); } }
+  }
+  function sync(){ const k=kb(); document.documentElement.style.setProperty('--kb', k>80? k+'px' : '0px'); if(k>80) reveal(); }
+  vv.addEventListener('resize',()=>{ clearTimeout(t); t=setTimeout(sync,60); });
+  vv.addEventListener('scroll',()=>{ clearTimeout(t); t=setTimeout(sync,60); });
+  document.addEventListener('focusin',e=>{ if(isField(e.target)) setTimeout(reveal,350); });
+})();

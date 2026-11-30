@@ -10,38 +10,11 @@ and move items out of **Pending changes** once they're built.
   the Nov 25 batch below. Don't rebuild the pool unless he brings it back.
 - **Backlog from Mick (Nov 25, 2026; notes only, not started).** His words, lightly tidied; checked against 2026.11.25.18.
   1–2. *Built 2026.11.30.1 (Match phone light/dark pick; six themes with "Wild and crazy").*
-  3. **Keyboard never covers the field.** Anywhere in the app, when the on-screen keyboard appears, the field being
-     typed into moves above it.
-  4. **Contents sheet, list mode: three pills instead of tabs.** Remove the Contents / Notes tabs and the Both /
-     Contents / Bookmarks switch. At the top: three pills — **Contents**, **Bookmarks**, **Notes** — each tap on / tap
-     off; any one, two or all three can be on. All off → a message: "Select one of the options above." The search
-     bar sits under the pills. The filter button appears only once a search is entered, and the filter lists only
-     the chapters that contain the search. The pills and search bar stay fixed; everything below the search bar
-     scrolls. (`openToc`, `tocList`, `hlList`, `R.tocShowNow`, `R.tocScope` in `e_reader.js`.)
-  5. **Remove the contents wheels.** Drop the "Contents → Wheels" option from reading settings and remove all its
-     code (`S.tocStyle` 'spine', `drawSpine`, `spineUse`, `versesIn`, `kidsOf`, `pageEntries`, `wheelLabel`, the
-     `.sp-*` CSS, `tests/feature/spine.js`, the tutorial/What's new lines). Check what else uses `fullTitle` /
-     `refTarget` before deleting them. "I don't want it anymore."
-  6. **Bookmarks live in the text.** Adding a bookmark puts a bookmark icon in line with the text, between words.
-     - Hold it and drag it to another place on the page; while dragging, the text moves around it **by word**, not by
-       letter: a bookmark sits before or after any word, never between letters. Here a "word" is everything between
-       spaces, punctuation included.
-     - Tap an in-line bookmark to edit its colour and the character inside it.
-     - Several bookmarks can share a place: add two in a row and they sit side by side in the text.
-     - The bookmark button at the bottom left of the reader controls no longer fills or empties depending on whether
-       the page has a bookmark; it's simply "add a bookmark", so its icon should say that (e.g. bookmark with a +).
-     - The bookmark colour choices get a custom colour picker as well as the preset dots.
-     (Today: bookmarks are word positions `b.i` shown in Contents/Notes and on `#rMark`; `bmIcon`, `bmEdit` in
-     `e_reader.js`. In-line drawing would go through `decorate` / Pages + Scroll layout; dragging must respect the
-     reader's own selection and swipe handling.)
-  7. **Goals: custom numbers, and past days keep their own goal.**
-     - Daily reading goal: allow typing a custom number of minutes (today only chips 0/10/15/20/30/45/60).
-     - Changing the daily goal never changes past days: e.g. goal 15 yesterday and read 17 → yesterday is "goal met",
-       even after today's goal becomes 20. Today every day is judged against the *current* goal (`met` in
-       `renderStats`, `f_js3.js`; streaks, green bars and the year view use it), so each day needs its goal stored
-       with its stats (e.g. `stats[day].goal`); older days without one keep the goal in force when this ships.
-     - "<year> in books" goal: also allow a custom number (today chips 0/6/12/24/36/52; `yearHTML` in `g_extra.js`).
-  8. *Built 2026.11.30.1 (switches slide when a panel redraws; `swapHTML` in `e_reader.js`). Needs his feel check.*
+  3–8. *All built Nov 30 (2026.11.30.2–.3): keyboard never covers a field (`--kb` + reveal, end of `g_extra.js`); Contents sheet
+  as three pills with fixed search and a search-only filter (`openToc`, `tocList`, `hlList`, `R.tocOn`); wheels removed;
+  bookmarks live in the text (`bmMark`, `bmDragMove`, `bmChanged` in `e_reader.js`; `b.o` orders bookmarks sharing a
+  place; button is a plain "add"; custom colour); goals (custom numbers; each day keeps its goal in `stats[day].goal`,
+  older days use `S.goalLegacy`); toggle switches slide. All need his feel check on iPhone.*
 - **ePub gaps found by the Nov 25 check (need a decision; details in `docs/briefs/epub-check-findings.md`).** Tables
   (each cell becomes its own line; real layout medium–large, " | " joined rows small), right-to-left languages
   (medium–large), small pictures inside a sentence (medium), non-linear spine items shown inline (small; hide unless
@@ -61,8 +34,7 @@ and move items out of **Pending changes** once they're built.
 
 - **Notes tab (built Nov 25):** each book is one folded row (counts + latest item), most recently read first; tap to
   unfold. A search field (once there are 2+ books or 10+ items) finds text across highlights, notes, bookmarks and
-  titles. **Bookmarks** keep the chapter as their name (no renaming, Mick's call); tap a bookmark's icon to put one
-  character inside it and pick its fill colour (shown everywhere the bookmark appears, and on the bookmark button).
+  titles. **Bookmarks** keep the chapter as their name (no renaming, Mick's call); they sit in the text between words (hold to drag by word, tap to edit colour / one character / remove).
 
 ## Reading modes
 

@@ -19,7 +19,7 @@ let fails=0; const ok=(n,c,x)=>{ console.log((c?'PASS ':'FAIL ')+n+(x!==undefine
   // two bookmarks: one inside chapter 2, one inside chapter 4
   await pg.evaluate(([a,b])=>{ R.meta.bookmarks=[{i:a,name:'',at:1},{i:b,name:'Party',at:2}]; R.meta.highlights=[{id:'h1',s:ch2(),e:ch2()+5,c:1,note:'green light'},{id:'h2',s:b+3,e:b+8,c:4,note:''}]; function ch2(){return a+2;} touch(R.meta); }, [ch[5][1]+40, ch[7][1]+40]);
   await pg.evaluate(()=>{ setChrome(true); }); await pg.click('#rToc'); await sleep(500);
-  ok('tabs are Contents | Notes', await pg.evaluate(()=>[...document.querySelectorAll('#sheet .seg:not(.tocshow) button')].map(x=>x.textContent).join('|'))==='Contents|Notes');
+  ok('pills are Contents | Bookmarks | Notes', await pg.evaluate(()=>[...document.querySelectorAll('#sheet .tpill')].map(x=>x.textContent).join('|'))==='Contents|Bookmarks|Notes');
   const order=await pg.evaluate(()=>[...document.querySelectorAll('#tocOut .li')].map(x=>x.classList.contains('bmli')?'BM':x.querySelector('.grow').textContent));
   const i1=order.indexOf('BM'), i2=order.lastIndexOf('BM');
   ok('bookmark 1 sits in its chapter (1)', order[i1-1]===ch[5][0], order.slice(0,6));
@@ -27,11 +27,11 @@ let fails=0; const ok=(n,c,x)=>{ console.log((c?'PASS ':'FAIL ')+n+(x!==undefine
   ok('bookmark names its chapter', (await pg.evaluate(()=>$('#tocOut .bmli .small').textContent)).includes('in '+ch[5][0]));
   ok('current chapter has the drop', await pg.evaluate(()=>getComputedStyle($('#sheet .li.on'),'::before').width==='6px'));
   await pg.screenshot({path:__E.SCRATCH+'sheet_both.png'});
-  await pg.click('#sheet [data-act=show][data-s=marks]'); await sleep(300);
+  await pg.click('#sheet [data-p=toc]'); await sleep(300);
   ok('Bookmarks only', await pg.evaluate(()=>document.querySelectorAll('#tocOut .li').length===2 && document.querySelectorAll('#tocOut .bmli').length===2));
-  await pg.click('#sheet [data-act=show][data-s=toc]'); await sleep(300);
+  await pg.click('#sheet [data-p=toc]'); await pg.click('#sheet [data-p=marks]'); await sleep(300);
   ok('Contents only', await pg.evaluate(()=>document.querySelectorAll('#tocOut .bmli').length===0 && document.querySelectorAll('#tocOut .li').length>3));
-  await pg.click('#sheet [data-act=show][data-s=both]'); await sleep(300);
+  await pg.click('#sheet [data-p=marks]'); await sleep(300);
   // search: chapter titles + text hits
   await pg.fill('#tocQ','gatsby'); await sleep(500);
   const sr=await pg.evaluate(()=>[document.querySelectorAll('#tocOut .result').length, ($('#tocOut .tochd')||{}).textContent]);
@@ -42,29 +42,27 @@ let fails=0; const ok=(n,c,x)=>{ console.log((c?'PASS ':'FAIL ')+n+(x!==undefine
   // filter to one chapter
   await pg.evaluate(()=>setChrome(true)); await pg.click('#rToc'); await sleep(400);
   ok('search text kept while the book is open', await pg.evaluate(()=>$('#tocQ').value==='gatsby'));
-  await pg.selectOption('#tocScope', '2'); await sleep(400);
-  const sc=await pg.evaluate(()=>{ const [lo,hi]=tocSpan(2); return [...document.querySelectorAll('#tocOut .result')].every(x=>+x.dataset.i>=lo&&+x.dataset.i<hi) && !!$('#sheet .tocscope'); });
+  const opts=await pg.evaluate(()=>[...document.querySelectorAll('#tocScope option')].map(o=>+o.value).filter(v=>v>=0));
+  ok('filter lists only chapters containing the search', opts.length>0 && opts.length<await pg.evaluate(()=>R.meta.chapters.length), opts);
+  await pg.selectOption('#tocScope', String(opts[0])); await sleep(400);
+  const sc=await pg.evaluate(k=>{ const [lo,hi]=tocSpan(k); return [...document.querySelectorAll('#tocOut .result')].every(x=>+x.dataset.i>=lo&&+x.dataset.i<hi) && !!$('#sheet .tocscope'); }, opts[0]);
   ok('filter limits hits to the chapter', sc);
   await pg.click('#sheet [data-act=unscope]'); await sleep(300);
   await pg.fill('#tocQ',''); await sleep(400);
-  // notes tab: the Contents|Notes control stays the same element, so the drop slides across (Mick, Nov 24)
-  await sleep(900);
-  const tabsEl=await pg.evaluateHandle(()=>$('#tocTabs'));
-  const x0=await pg.evaluate(()=>{ const d=$('#tocTabs .drop-seg'); return d? d.getBoundingClientRect().left : null; });
-  await pg.click('#sheet [data-act=tab][data-t=hls]'); await sleep(170);
-  const mid=await pg.evaluate(()=>{ const d=$('#tocTabs .drop-seg'); return d? [d.getBoundingClientRect().left, d.getBoundingClientRect().width, d.getAnimations().length] : null; });
-  await pg.screenshot({path:__E.SCRATCH+'sheet_tabslide.png'});
-  await sleep(500);
-  const x1=await pg.evaluate(()=>$('#tocTabs .drop-seg').getBoundingClientRect().left);
-  ok('tab control kept (not redrawn)', await pg.evaluate(t=>$('#tocTabs')===t, tabsEl));
-  ok('drop slides from Contents to Notes', x0!=null && mid && mid[2]>0 && x1>x0+50 && mid[1]>(x1-x0), [x0,mid,x1]);
-  ok('notes tab lists highlights', await pg.evaluate(()=>document.querySelectorAll('#tocOut .hlrow').length===2));
-  await pg.screenshot({path:__E.SCRATCH+'sheet_notes.png'});
-  await pg.fill('#hlQ','green'); await sleep(300);
-  ok('notes search finds a note', await pg.evaluate(()=>document.querySelectorAll('#tocOut .hlrow').length===1));
+  // three pills: Notes on, Contents and Bookmarks off
+  await pg.evaluate(()=>{ closeSheet(); openToc('hls'); }); await sleep(500);
+  ok('Notes pill alone lists highlights', await pg.evaluate(()=>document.querySelectorAll('#tocOut .hlrow').length===2 && $('#sheet [data-p=notes]').getAttribute('aria-pressed')==='true' && $('#sheet [data-p=toc]').getAttribute('aria-pressed')==='false'));
+  await pg.fill('#tocQ','green'); await sleep(400);
+  ok('search finds a note', await pg.evaluate(()=>document.querySelectorAll('#tocOut .hlrow').length===1));
+  await pg.fill('#tocQ',''); await sleep(400);
+  await pg.click('#sheet [data-p=notes]'); await sleep(200);
+  ok('all pills off says to select one', await pg.evaluate(()=>$('#tocOut').textContent.includes('Select one of the options above.')));
+  ok('filter hidden with no search', await pg.evaluate(()=>$('#tocFlt').hidden));
+  await pg.click('#sheet [data-p=toc]'); await pg.click('#sheet [data-p=notes]'); await sleep(200);
+  ok('Contents + Notes together', await pg.evaluate(()=>document.querySelectorAll('#tocOut .li').length>0 && document.querySelectorAll('#tocOut .hlrow').length===2));
   // the bookmark toast's "See all" lands on bookmarks
   await pg.evaluate(()=>{ closeSheet(); openToc('marks'); }); await sleep(500);
-  ok('openToc(marks) shows bookmarks', await pg.evaluate(()=>$('#sheet [data-act=show][aria-pressed=true]').dataset.s==='marks'));
+  ok('openToc(marks) shows bookmarks', await pg.evaluate(()=>$('#sheet [data-p=marks]').getAttribute('aria-pressed')==='true' && $('#sheet [data-p=toc]').getAttribute('aria-pressed')==='false'));
   await pg.click('#tocOut .bmli [data-act=rmbm]'); await sleep(300);
   ok('remove bookmark offers undo', await pg.evaluate(()=>R.meta.bookmarks.length===1 && !$('#toastAct').hidden));
   ok('no page errors', !errs.length, errs);

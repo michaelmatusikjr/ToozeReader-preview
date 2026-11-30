@@ -13,8 +13,8 @@ const ok=(n,c,x)=>console.log((c?'PASS ':'FAIL ')+n+(x!==undefined?' '+JSON.stri
   await sleep(1000);
   ok('plain bookmark shows the normal icon', await pg.evaluate(()=>R.meta.bookmarks.length===1 && !document.querySelector('#rMark svg.bmi')));
   /* open the sheet from a Contents row */
-  await pg.evaluate(()=>{ R.tocStyle='list'; S.tocStyle='list'; openToc(); }); await sleep(600);
-  await pg.evaluate(()=>{ const t=document.querySelector('#sheet [data-act="show"][data-s="marks"]'); if(t) t.click(); }); await sleep(300);
+  await pg.evaluate(()=>{ openToc(); }); await sleep(600);
+  await pg.evaluate(()=>{ const t=document.querySelector('#sheet [data-act="pill"][data-p="marks"][aria-pressed="false"]'); if(t) t.click(); }); await sleep(300);
   ok('Contents row has a tappable icon', await pg.evaluate(()=>!!document.querySelector('#sheet .bmli .bmic')));
   await pg.evaluate(()=>document.querySelector('#sheet .bmli .bmic').click()); await sleep(700);
   ok('sheet opens with one-character field focused', await pg.evaluate(()=>document.activeElement&&document.activeElement.id==='bmCh'));
@@ -24,16 +24,12 @@ const ok=(n,c,x)=>console.log((c?'PASS ':'FAIL ')+n+(x!==undefined?' '+JSON.stri
   ok('colour stored as hex', await pg.evaluate(()=>R.meta.bookmarks[0].c==='#E0303F'));
   ok('preview shows colour and character', await pg.evaluate(()=>{ const s=document.querySelector('#bmPrev svg'); return s && s.querySelector('path').style.fill && /★/.test(s.textContent); }));
   /* the reader's own button */
-  ok('#rMark shows colour and character', await pg.evaluate(()=>{ const m=$('#rMark'); const p=m.querySelector('svg.bmi path'); return m.classList.contains('on') && p && p.getAttribute('style').includes('#E0303F') && /★/.test(m.textContent); }));
   /* Contents row after reopening */
   await pg.evaluate(()=>{ closeSheet(); openToc(); }); await sleep(500);
-  await pg.evaluate(()=>{ const t=document.querySelector('#sheet [data-act="show"][data-s="marks"]'); if(t) t.click(); }); await sleep(300);
+  await pg.evaluate(()=>{ const t=document.querySelector('#sheet [data-act="pill"][data-p="marks"][aria-pressed="false"]'); if(t) t.click(); }); await sleep(300);
   ok('Contents row icon shows colour and character', await pg.evaluate(()=>{ const s=document.querySelector('#sheet .bmli .bmic svg.bmi'); return s && s.querySelector('path').getAttribute('style').includes('#E0303F') && /★/.test(s.textContent); }));
-  /* spine flag */
-  await pg.evaluate(()=>{ closeSheet(); S.tocStyle='spine'; R.tocShowNow='both'; openToc(); }); await sleep(900);
-  ok('spine flag shows colour and character', await pg.evaluate(()=>{ const f=document.querySelector('.sp-flag svg.bmi'); return !!f && f.querySelector('path').getAttribute('style').includes('#E0303F') && /★/.test(f.textContent); }));
   /* Notes tab */
-  await pg.evaluate(()=>{ closeSheet(); S.tocStyle='list'; NOTESEG='bm'; showView('words'); renderNotes(); }); await sleep(900);
+  await pg.evaluate(()=>{ closeSheet(); NOTESEG='bm'; showView('words'); renderNotes(); }); await sleep(900);
   ok('Notes tab row shows colour and character', await pg.evaluate(()=>{ const s=document.querySelector('#notesBm .bmic svg.bmi'); return !!s && s.querySelector('path').getAttribute('style').includes('#E0303F') && /★/.test(s.textContent); }));
   /* edit from the Notes tab: remove the colour */
   await pg.evaluate(()=>{ const f=document.querySelector('#notesBm .nsum'); if(f && !document.querySelector('#notesBm .nfold.open')) f.click(); }); await sleep(500);
